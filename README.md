@@ -14,14 +14,14 @@ This first version covers the three basic quantity neumes:
 
 ## Running it
 
-Requires Node 22 or later.
+Requires Node 22 or later and [pnpm](https://pnpm.io) (`corepack enable` picks up the version pinned in `package.json`).
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test           # unit tests (Vitest)
-npm run lint       # ESLint
-npm run build      # type-check and build to dist/
+pnpm install
+pnpm dev           # http://localhost:5173
+pnpm test          # unit tests (Vitest)
+pnpm lint          # ESLint
+pnpm build         # type-check and build to dist/
 ```
 
 The microphone only works on `https://` pages or on `localhost`. Pushing to `main` deploys to GitHub
