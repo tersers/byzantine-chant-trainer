@@ -1,0 +1,67 @@
+import type { App } from '../app';
+import { NEUMES, neumeSvg } from '../neumes';
+import { fmtHz } from './dom';
+import { showError } from './errors';
+import { ladderSvg } from './ladder';
+import { bindSettingsPanel, settingsPanelHtml } from './settingsPanel';
+
+export function renderWelcome(app: App): void {
+  const ni = app.niHz;
+  app.root.innerHTML = `
+  <main class="screen welcome">
+    <header class="hero">
+      <div class="hero-neumes" aria-hidden="true">${NEUMES.map((n) => neumeSvg(n)).join('')}</div>
+      <h1 tabindex="-1">Byzantine Chant Trainer</h1>
+      <p class="lede">Practise singing the diatonic scale in tune. Set your <strong>Ni</strong>, then follow the
+      neumes up and down the scale while the trainer listens and tells you if you are too high or too low.</p>
+    </header>
+
+    <section class="cards" aria-label="The neumes in this trainer">
+      ${NEUMES.map(
+        (n) => `<article class="card">
+          ${neumeSvg(n, 'neume big')}
+          <h2>${n.name} <span class="greek">${n.greekName}</span></h2>
+          <p>${n.description}</p>
+        </article>`,
+      ).join('')}
+    </section>
+
+    <section class="about">
+      <div>
+        <h2>The diatonic scale</h2>
+        <p>Byzantine chant doesn’t use the piano’s equal steps. The octave is divided into 72 <em>moria</em>
+        (each about 17 cents), and the diatonic scale from Ni uses three sizes of step: a major tone of 12 moria,
+        a minor tone of 10 and a small tone of 8.</p>
+        <p>So <strong>Vou</strong> and <strong>Zo</strong> sit noticeably lower than a piano’s E and B would above C.
+        The trainer checks you against these intervals, not equal temperament.</p>
+        <p class="small">Each neume is relative: it tells you how to move from the note you just sang.
+        The <em>martyria</em> at the start of a line shows the starting note, Ni.</p>
+      </div>
+      ${ladderSvg({ min: 0, max: 7 })}
+    </section>
+
+    ${settingsPanelHtml(app.settings)}
+
+    <div class="actions">
+      <button class="primary" id="start">${ni ? 'Set my Ni again' : 'Start: set my Ni'}</button>
+      ${ni ? `<button id="reuse">Use my last Ni (${fmtHz(ni)})</button>` : ''}
+    </div>
+    <p class="small centre">The trainer listens through your microphone. Audio stays in your browser and is never recorded or uploaded.
+    ${app.simulate ? '<br><strong>Simulated voice mode:</strong> no microphone is used.' : ''}</p>
+    <div id="error" role="alert"></div>
+  </main>`;
+  bindSettingsPanel(app, app.root);
+
+  const begin = async (next: 'calibrate' | 'train') => {
+    app.audioContext(); // unlock audio inside the click
+    try {
+      await app.ensureInput();
+    } catch (e) {
+      showError(app.root, e);
+      return;
+    }
+    app.go({ name: next });
+  };
+  app.root.querySelector('#start')!.addEventListener('click', () => void begin('calibrate'));
+  app.root.querySelector('#reuse')?.addEventListener('click', () => void begin('train'));
+}

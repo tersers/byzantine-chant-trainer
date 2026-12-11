@@ -1,0 +1,83 @@
+# Byzantine Chant Trainer
+
+A browser tool for practising Byzantine chant intonation. You sing your **Ni**, then follow a line of
+neumes up and down the diatonic scale while the app listens through your microphone and shows whether
+each note is too high, too low or in tune.
+
+This first version covers the three basic quantity neumes:
+
+| Neume | Greek | Meaning |
+| --- | --- | --- |
+| Ison | Ίσον | Repeat the same note |
+| Olígon | Ολίγον | Up one step |
+| Apóstrophos | Απόστροφος | Down one step |
+
+## Running it
+
+Requires Node 22 or later.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit tests (Vitest)
+npm run lint       # ESLint
+npm run build      # type-check and build to dist/
+```
+
+The microphone only works on `https://` pages or on `localhost`. Pushing to `main` deploys to GitHub
+Pages through `.github/workflows/pages.yml` once Pages is set to "GitHub Actions" in the repository
+settings.
+
+Headphones are recommended if you use the Ison drone. Browser echo cancellation is switched off
+(it distorts pitch), so the microphone would otherwise hear the drone.
+
+### Simulated voice (for demos and testing)
+
+In development, open `http://localhost:5173/?sim=1` to replace the microphone with a synthetic voice.
+On-screen buttons sing the target, sharp, flat or silence, and `window.__bctSim.setFrequency(hz)` /
+`setMuted(bool)` drive it from scripts. The same audio analysis code runs as with a real microphone.
+Add `&seed=3` for a repeatable melody. Production builds ignore `?sim` unless built with
+`VITE_ENABLE_SIM=1`.
+
+## The music theory it uses
+
+**Scale.** The diatonic scale follows the 1881 Patriarchal Music Committee, which divides the octave into
+72 *moria* (1 morion ≈ 16.7 cents):
+
+```
+Ni –12– Pa –10– Vou –8– Ga –12– Di –12– Ke –10– Zo –8– Ni'
+```
+
+This is not equal temperament: Vou sits about 33 cents below a piano's E above C, and Zo about 33 cents
+below B. Chrysanthos's older 68-moria scale (12-9-7-12-12-9-7) is in `src/scale.ts` as data but isn't
+used yet. Lower-octave notes are written with a comma (Di, Ke, Zo,) and upper-octave notes with an
+apostrophe (Ni' Pa').
+
+**Neumes are relative.** Each neume says how to move from the previous note. An exercise starts with the
+Ni *martyria* (the red sign that states the starting note, not sung) and an Ison on Ni.
+
+**Grading** is against the theoretical intervals, as in introductory scale drills. Melodic attractions
+(*elxeis*, such as a lowered Zo when the line doesn't rise to Ni') are out of scope for now.
+
+## How it works
+
+| File | Role |
+| --- | --- |
+| `src/scale.ts` | Moria tables, degree names, pitch maths |
+| `src/neumes.ts` | Neume registry and SVG glyphs (drawn for this project) |
+| `src/exercise.ts` | "Scale up and down" and random-melody generators |
+| `src/pitch.ts` | Microphone, analyser and [pitchy](https://github.com/ianprime0509/pitchy) (McLeod pitch method) |
+| `src/calibrate.ts` | Captures a steady Ni (1.3 s window, tolerant of vibrato and glitches) |
+| `src/trainer.ts` | Pure state machine: in tune / high / low, hold-to-advance, per-note stats |
+| `src/audio.ts` | Reference tone and Ison drone |
+| `src/ui/` | Screens: welcome, set Ni, trainer, summary |
+
+A note is accepted after it has been held within tolerance for 0.8 s. Scoring pauses while the
+reference tone plays, so the speaker can't pass a note for you.
+
+## Adding a neume
+
+Add an entry to `NEUMES` in `src/neumes.ts` with its interval in diatonic steps and an SVG path in a
+100 × 60 viewBox. Single-note neumes (Petasti +1, Kentimata +1, Elaphron −2, Ypsili +4, Chamili −4)
+fit as they are. Multi-note neumes such as Hyporroe (two descending steps) will need `interval` to
+become a list of steps.

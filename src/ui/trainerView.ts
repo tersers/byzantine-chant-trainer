@@ -1,0 +1,200 @@
+import type { App } from '../app';
+import { generateExercise, seededRandom } from '../exercise';
+import { neumeSvg } from '../neumes';
+import { centsOffset, degreeName, nearestWesternNote } from '../scale';
+import { RANGES } from '../settings';
+import { Trainer } from '../trainer';
+import { $, fmtHz } from './dom';
+import { highlightRung, ladderSvg, placeVoice } from './ladder';
+import { Meter, meterHtml } from './meter';
+import { NeumeStrip, neumeStripHtml } from './neumeStrip';
+
+export function renderTrainer(app: App): void {
+  const ni = app.niHz;
+  const tracker = app.tracker;
+  if (!ni || !tracker) {
+    app.go({ name: 'calibrate' });
+    return;
+  }
+  const s = app.settings;
+  const range = RANGES[s.range];
+  const steps = generateExercise({
+    mode: s.mode,
+    length: s.length,
+    minDegree: range.min,
+    maxDegree: range.max,
+    random: app.seed !== null ? seededRandom(app.seed) : Math.random,
+  });
+  const trainer = new Trainer(steps, ni, { toleranceCents: s.toleranceCents });
+
+  app.root.innerHTML = `
+  <main class="screen train${s.showNoteNames ? '' : ' hide-names'}">
+    <h1 class="visually-hidden" tabindex="-1">Singing exercise</h1>
+    <div class="topbar">
+      <div class="ni-badge"><span class="small">Ni</span> <strong>${fmtHz(ni)}</strong> <span class="small">≈ ${nearestWesternNote(ni).name}</span></div>
+      <div class="small" id="progress" aria-live="polite"></div>
+      <div class="top-actions">
+        <button id="pause" class="ghost">Pause</button>
+        <button id="names" class="ghost" aria-pressed="${s.showNoteNames}">Note names</button>
+        <button id="change-ni" class="ghost">Change Ni</button>
+        <button id="settings" class="ghost">Settings</button>
+        <button id="end" class="ghost">End</button>
+      </div>
+    </div>
+
+    ${neumeStripHtml(steps)}
+
+    <section class="stage">
+      <div class="current-card">
+        <div class="current-neume" id="cur-neume"></div>
+        <div class="current-name" id="cur-name"></div>
+        <div class="current-desc" id="cur-desc"></div>
+        <div class="target small" id="cur-target"></div>
+        <div class="actions">
+          <button id="play">▶ Play note</button>
+          <button id="drone" aria-pressed="${s.drone}">Ison drone: ${s.drone ? 'on' : 'off'}</button>
+          <button id="skip" class="ghost">Skip note</button>
+        </div>
+        <p class="small muted">Use headphones for the drone so the microphone only hears you.</p>
+      </div>
+      ${meterHtml(s.toleranceCents)}
+      <div class="ladder-wrap">${ladderSvg({ min: range.min, max: range.max, target: 0, height: 320 })}</div>
+    </section>
+
+    <div class="verdict silent" id="verdict" aria-live="polite">Sing your Ni</div>
+    <div class="hold" aria-hidden="true"><div class="hold-fill" id="hold"></div></div>
+    <div class="readout small" id="readout">&nbsp;</div>
+    <div class="paused-overlay" id="paused" hidden>
+      <div><p>Paused</p><button class="primary" id="resume">Resume</button></div>
+    </div>
+    ${app.simulate ? simHtml() : ''}
+  </main>`;
+
+  const root = app.root;
+  const strip = new NeumeStrip(root);
+  const meter = new Meter(root);
+  const ladder = $<SVGSVGElement>(root, '.ladder');
+  let simTarget = trainer.targetHz(0);
+
+  const showStep = (i: number) => {
+    const step = steps[i];
+    strip.setCurrent(i);
+    $(root, '#cur-neume').innerHTML = neumeSvg(step.neume, 'neume huge');
+    $(root, '#cur-name').innerHTML = `${step.neume.name} <span class="greek">${step.neume.greekName}</span>`;
+    $(root, '#cur-desc').textContent =
+      i === 0 ? 'Begin on your Ni.' : `${step.neume.description} ${degreeName(steps[i - 1].degree)} → ${degreeName(step.degree)}`;
+    $(root, '#cur-target').textContent = `Target: ${degreeName(step.degree)} (${degreeName(step.degree, true)}) · ${fmtHz(trainer.targetHz(i))}`;
+    $(root, '#progress').textContent = `Note ${i + 1} of ${steps.length}`;
+    highlightRung(ladder, step.degree);
+    simTarget = trainer.targetHz(i);
+  };
+  showStep(0);
+
+  // ----- controls
+  const ref = app.ref!;
+  if (s.drone) ref.startDrone(ni);
+  let playbackTimer = 0;
+  $(root, '#play').addEventListener('click', () => {
+    const ms = ref.playTone(trainer.targetHz());
+    trainer.setPausedForPlayback(true);
+    clearTimeout(playbackTimer);
+    playbackTimer = window.setTimeout(() => trainer.setPausedForPlayback(false), ms);
+  });
+  $(root, '#drone').addEventListener('click', (e) => {
+    const on = !app.settings.drone;
+    app.updateSettings({ drone: on });
+    if (on) ref.startDrone(ni);
+    else ref.forgetDrone();
+    const b = e.currentTarget as HTMLButtonElement;
+    b.textContent = `Ison drone: ${on ? 'on' : 'off'}`;
+    b.setAttribute('aria-pressed', String(on));
+  });
+  $(root, '#names').addEventListener('click', (e) => {
+    const on = !app.settings.showNoteNames;
+    app.updateSettings({ showNoteNames: on });
+    root.querySelector('.train')!.classList.toggle('hide-names', !on);
+    (e.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(on));
+  });
+  $(root, '#skip').addEventListener('click', () => {
+    const i = trainer.currentIndex;
+    trainer.skip(performance.now());
+    strip.mark(i, 'skipped');
+    tracker.resetSmoothing();
+    if (trainer.finished) finish();
+    else showStep(trainer.currentIndex);
+  });
+  $(root, '#change-ni').addEventListener('click', () => app.go({ name: 'calibrate' }));
+  $(root, '#settings').addEventListener('click', () => app.go({ name: 'welcome' }));
+  $(root, '#end').addEventListener('click', () => finish());
+
+  const pausedEl = $(root, '#paused');
+  const setPaused = (p: boolean) => {
+    trainer.setPaused(p, performance.now());
+    pausedEl.hidden = !p;
+    $(root, '#pause').textContent = p ? 'Resume' : 'Pause';
+    ref.muteDrone(p);
+    if (p) tracker.suspend();
+    else tracker.resume();
+  };
+  $(root, '#pause').addEventListener('click', () => setPaused(!trainer.paused));
+  $(root, '#resume').addEventListener('click', () => setPaused(false));
+  const onVisibility = () => {
+    if (document.hidden && !trainer.paused && !trainer.finished) setPaused(true);
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    app.go({ name: 'summary', trainer });
+  };
+
+  // ----- pitch loop
+  trainer.start(performance.now());
+  const unsubscribe = tracker.onFrame((f) => {
+    const fr = trainer.push(f.t, f.hz);
+    meter.update(fr, { niHz: ni, hz: f.hz, targetDegree: steps[fr.index]?.degree ?? 0, tolerance: s.toleranceCents });
+    placeVoice(ladder, f.hz && fr.verdict !== 'paused' ? centsOffset(f.hz, ni) : null);
+    if (fr.advanced) {
+      strip.mark(fr.index, 'hit');
+      tracker.resetSmoothing();
+      if (fr.finished) finish();
+      else showStep(trainer.currentIndex);
+    }
+  });
+
+  app.onLeave(() => {
+    unsubscribe();
+    clearTimeout(playbackTimer);
+    document.removeEventListener('visibilitychange', onVisibility);
+    ref.stopDrone();
+    tracker.resume();
+    app.simVoice?.setMuted(true);
+  });
+
+  // ----- simulated voice controls (demo builds only)
+  if (app.simulate) {
+    root.querySelectorAll<HTMLButtonElement>('.sim [data-cents]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const v = b.dataset.cents!;
+        if (v === 'off') app.simVoice?.setMuted(true);
+        else {
+          app.simVoice?.setFrequency(simTarget * Math.pow(2, Number(v) / 1200));
+          app.simVoice?.setMuted(false);
+        }
+      }),
+    );
+    (window as unknown as { __bctTarget: () => number }).__bctTarget = () => simTarget;
+  }
+}
+
+function simHtml(): string {
+  return `<div class="sim" aria-label="Simulated voice controls">
+    <span class="small"><strong>Simulated voice</strong></span>
+    <button data-cents="0">Sing target</button>
+    <button data-cents="50">Sing sharp</button>
+    <button data-cents="-50">Sing flat</button>
+    <button data-cents="off">Silence</button>
+  </div>`;
+}

@@ -1,0 +1,41 @@
+import type { App } from '../app';
+import { LENGTHS, MODES, RANGES, TOLERANCES, type Settings } from '../settings';
+
+export function settingsPanelHtml(s: Settings, open = false): string {
+  const opt = (value: string | number, label: string, current: string | number) =>
+    `<option value="${value}" ${value === current ? 'selected' : ''}>${label}</option>`;
+  return `<details class="settings" ${open ? 'open' : ''}>
+    <summary>Practice settings</summary>
+    <div class="settings-grid">
+      <label>Exercise
+        <select name="mode">${Object.entries(MODES).map(([k, l]) => opt(k, l, s.mode)).join('')}</select>
+      </label>
+      <label>Range
+        <select name="range">${Object.entries(RANGES).map(([k, r]) => opt(k, r.label, s.range)).join('')}</select>
+      </label>
+      <label>Notes per melody
+        <select name="length" ${s.mode === 'scale' ? 'disabled' : ''}>${LENGTHS.map((n) => opt(n, String(n), s.length)).join('')}</select>
+      </label>
+      <label>Accuracy
+        <select name="toleranceCents">${TOLERANCES.map((t) => opt(t.cents, t.label, s.toleranceCents)).join('')}</select>
+      </label>
+      <label class="check"><input type="checkbox" name="showNoteNames" ${s.showNoteNames ? 'checked' : ''}/> Show note names under the neumes</label>
+      <label class="check"><input type="checkbox" name="drone" ${s.drone ? 'checked' : ''}/> Ison drone on Ni (headphones recommended)</label>
+    </div>
+  </details>`;
+}
+
+export function bindSettingsPanel(app: App, root: ParentNode): void {
+  root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.settings [name]').forEach((el) => {
+    el.addEventListener('change', () => {
+      const name = el.name as keyof Settings;
+      let value: unknown = el instanceof HTMLInputElement && el.type === 'checkbox' ? el.checked : el.value;
+      if (name === 'toleranceCents' || name === 'length') value = Number(value);
+      app.updateSettings({ [name]: value } as Partial<Settings>);
+      if (name === 'mode') {
+        const len = root.querySelector<HTMLSelectElement>('.settings [name="length"]');
+        if (len) len.disabled = value === 'scale';
+      }
+    });
+  });
+}
