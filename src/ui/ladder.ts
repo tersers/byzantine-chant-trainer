@@ -24,13 +24,42 @@ export function ladderSvg(opts: { min: number; max: number; target?: number; hei
       <text class="greek" x="156" y="${yy + 5}">${esc(degreeName(d, true))}</text>
     </g>`;
     if (d > min) {
-      const step = m - degreeToMoria(d - 1);
-      out += `<text class="step" x="104" y="${(yy + y(degreeToMoria(d - 1))) / 2 + 4}" text-anchor="middle">${step}</text>`;
+      const below = y(degreeToMoria(d - 1));
+      out += stepMarker(m - degreeToMoria(d - 1), yy, below);
     }
   }
   return `<svg class="ladder" viewBox="0 0 200 ${height}" data-min="${min}" data-max="${max}" role="img"
     aria-label="Diatonic scale from ${esc(degreeName(min))} to ${esc(degreeName(max))}, step sizes in moria">
     ${out}<circle class="voice" cx="104" cy="-20" r="7"/></svg>`;
+}
+
+const STEP_X = 104;
+const r = (n: number) => Math.round(n * 100) / 100;
+/** Half the height of the step number's digits, measured from its visual centre. */
+const DIGIT_HALF = 5;
+/** Space kept clear between an arrow's tip and its rung. */
+const RUNG_GAP = 2;
+const ARROW_MAX = 5;
+const ARROW_MIN = 2.5;
+
+/**
+ * The step size between two rungs, with a small ▲ above it and ▼ below it pointing at the
+ * rungs it spans. The arrows shrink to fit tight gaps and are left out when there is no room.
+ */
+function stepMarker(moria: number, top: number, bottom: number): string {
+  const mid = (top + bottom) / 2;
+  const room = (bottom - top) / 2 - DIGIT_HALF - RUNG_GAP;
+  const gap = Math.min(3, Math.max(1, room * 0.3));
+  const base = DIGIT_HALF + gap;
+  const h = Math.min(ARROW_MAX, room - gap);
+  let arrows = '';
+  if (h >= ARROW_MIN) {
+    const w = h * 0.8;
+    const tri = (baseY: number, tipY: number) =>
+      `<path class="step-arrow" d="M${STEP_X - w} ${r(baseY)}L${STEP_X + w} ${r(baseY)}L${STEP_X} ${r(tipY)}Z"/>`;
+    arrows = tri(mid - base, mid - base - h) + tri(mid + base, mid + base + h);
+  }
+  return `<g class="step" aria-hidden="true">${arrows}<text x="${STEP_X}" y="${r(mid + 4)}" text-anchor="middle">${moria}</text></g>`;
 }
 
 /** Move the ladder's voice dot to a pitch given in cents above Ni (null hides it). */
