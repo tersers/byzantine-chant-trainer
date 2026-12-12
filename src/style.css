@@ -273,6 +273,9 @@ svg.ladder {
   font-size: 12px;
   fill: var(--muted);
 }
+.ladder .step-arrow {
+  opacity: 0.55;
+}
 .ladder .voice {
   fill: var(--ink);
   opacity: 0;
