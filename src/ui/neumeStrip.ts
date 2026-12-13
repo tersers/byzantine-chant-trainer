@@ -46,4 +46,13 @@ export class NeumeStrip {
     el.querySelector('.mark')!.textContent = state === 'hit' ? '✓' : '–';
     el.setAttribute('aria-label', `${el.querySelector('svg')?.getAttribute('aria-label')}: ${state === 'hit' ? 'sung in tune' : 'skipped'}`);
   }
+
+  /** Clear a note's mark when the singer goes back to it. */
+  unmark(i: number): void {
+    const el = this.items[i];
+    if (!el) return;
+    el.classList.remove('hit', 'skipped');
+    el.querySelector('.mark')!.textContent = '';
+    el.removeAttribute('aria-label');
+  }
 }

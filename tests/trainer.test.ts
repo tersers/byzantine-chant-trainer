@@ -166,3 +166,44 @@ describe('Trainer results', () => {
     expect(tr.perDegree()).toEqual([]);
   });
 });
+
+describe('Trainer back', () => {
+  it('does nothing on the first note', () => {
+    const tr = new Trainer(steps, NI, { toleranceCents: 25 });
+    expect(tr.back(0)).toBe(false);
+    expect(tr.currentIndex).toBe(0);
+  });
+
+  it('returns to the previous note and drops its result so it is sung again', () => {
+    const tr = new Trainer(steps, NI, { toleranceCents: 25 });
+    sing(tr, at(0), 0, 2000);
+    expect(tr.currentIndex).toBe(1);
+    tr.skip(2100);
+    expect(tr.currentIndex).toBe(2);
+    expect(tr.results).toHaveLength(2);
+
+    expect(tr.back(3000)).toBe(true);
+    expect(tr.currentIndex).toBe(1);
+    expect(tr.results).toHaveLength(1);
+    expect(tr.results[0].skipped).toBe(false);
+
+    // Hold progress starts from zero on the revisited note and it can be passed again.
+    sing(tr, at(1), 3000, 6000);
+    expect(tr.currentIndex).toBe(2);
+    expect(tr.results).toHaveLength(2);
+    expect(tr.results[1]).toMatchObject({ index: 1, degree: 1, skipped: false });
+  });
+
+  it('does not count time paused before going back towards time to lock', () => {
+    const tr = new Trainer(steps, NI, { toleranceCents: 25, cooldownMs: 0 });
+    tr.start(0);
+    tr.skip(0);
+    tr.setPaused(true, 1000);
+    tr.back(5000);
+    tr.setPaused(false, 6000);
+    sing(tr, at(0), 6000, 9000);
+    // Hold is 800 ms, so a clean lock right after resuming takes about that long.
+    expect(tr.results[0].timeToLockMs).toBeGreaterThan(700);
+    expect(tr.results[0].timeToLockMs).toBeLessThan(1500);
+  });
+});

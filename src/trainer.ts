@@ -165,6 +165,15 @@ export class Trainer {
     if (!this.finished) this.record(t, true);
   }
 
+  /** Go back to the previous note and drop its result, so it is sung (and scored) again. */
+  back(t: number): boolean {
+    if (this.index === 0) return false;
+    this.results.pop();
+    this.index--;
+    this.resetNote(t);
+    return true;
+  }
+
   /** Signed mean deviation per scale degree across the exercise, lowest degree first. */
   perDegree(): DegreeSummary[] {
     const acc = new Map<number, { sum: number; n: number }>();
@@ -192,12 +201,18 @@ export class Trainer {
       skipped,
     });
     this.index++;
+    this.resetNote(t);
+  }
+
+  private resetNote(t: number): void {
     this.held = 0;
     this.sum = 0;
     this.absSum = 0;
     this.count = 0;
     this.silentFor = 0;
     this.noteStart = t;
+    // A note that appears while paused starts its clock on resume, not before.
+    if (this.userPause) this.pausedAt = t;
   }
 
   private frame(verdict: Verdict, cents: number | null, index: number, advanced: boolean, cooling: boolean): TrainerFrame {
