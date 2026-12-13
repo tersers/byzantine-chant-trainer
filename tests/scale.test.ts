@@ -10,6 +10,7 @@ import {
   degreeToMoria,
   frequencyForDegree,
   nearestWesternNote,
+  pianoNoteLabel,
 } from '../src/scale';
 
 describe('diatonic scale (72 moria)', () => {
@@ -62,5 +63,10 @@ describe('helpers', () => {
   it('names nearest Western note', () => {
     expect(nearestWesternNote(440)).toEqual({ name: 'A4', cents: 0 });
     expect(nearestWesternNote(130.81).name).toBe('C3');
+  });
+  it('labels the nearest piano note in plain words', () => {
+    expect(pianoNoteLabel(95.6)).toEqual({ note: 'Near piano G2', offset: '43 cents below' });
+    expect(pianoNoteLabel(440)).toEqual({ note: 'Piano A4', offset: '' });
+    expect(pianoNoteLabel(441).offset).toBe('4 cents above');
   });
 });
