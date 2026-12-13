@@ -2,7 +2,7 @@ import type { App } from '../app';
 import { NiCalibrator, niRangeTip } from '../calibrate';
 import { frequencyForDegree, pianoNoteLabel } from '../scale';
 import { RANGES } from '../settings';
-import { $, esc, fmtHz } from './dom';
+import { $, esc, fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 
 /** Equal-tempered notes offered for choosing Ni by ear when the microphone capture struggles. */
 const MANUAL_NOTES = ['A2', 'B♭2', 'B2', 'C3', 'C♯3', 'D3', 'E♭3', 'E3', 'F3', 'F♯3', 'G3', 'G♯3', 'A3', 'B♭3', 'B3', 'C4'];
@@ -16,6 +16,7 @@ export function renderCalibrate(app: App): void {
     <h1 tabindex="-1">Sing your Ni</h1>
     <p class="lede">Choose a comfortable, low-to-middle note in your voice and hold it steadily on “Ni” (Νη)
     for a couple of seconds. Every other note is measured from this one.</p>
+    ${isIOS() ? `<p class="tip">🎧 ${IOS_HEADPHONES_TIP}</p>` : ''}
     <div class="ring-wrap" aria-live="polite">
       <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="fill" cx="60" cy="60" r="52" pathLength="100"/></svg>
       <div class="ring-text"><div class="hz" id="cal-hz">–</div><div class="small" id="cal-note" title="A cent is a hundredth of a piano semitone.">Listening…</div></div>
