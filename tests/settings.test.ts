@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SETTINGS, NI_KEY, SETTINGS_KEY, loadNi, loadSettings, saveNi, saveSettings } from '../src/settings';
+import {
+  DEFAULT_SETTINGS,
+  NI_KEY,
+  SETTINGS_KEY,
+  loadNi,
+  loadSettings,
+  saveNi,
+  saveSettings,
+  toleranceCents,
+} from '../src/settings';
 
 class MemoryStorage {
   data = new Map<string, string>();
@@ -23,13 +32,27 @@ describe('settings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
   });
   it('round-trips saved settings', () => {
-    const s = { ...DEFAULT_SETTINGS, toleranceCents: 15, mode: 'scale' as const, range: 'wide' as const, drone: true };
+    const s = { ...DEFAULT_SETTINGS, toleranceMoria: 2, feedback: 'gauge' as const, mode: 'scale' as const, range: 'wide' as const, drone: true };
     saveSettings(s);
     expect(loadSettings()).toEqual(s);
   });
   it('repairs invalid values field by field', () => {
-    store.setItem(SETTINGS_KEY, JSON.stringify({ toleranceCents: 3, mode: 'x', length: 9, range: 'nope', showNoteNames: false }));
+    store.setItem(SETTINGS_KEY, JSON.stringify({ toleranceMoria: 7, feedback: 'loud', mode: 'x', length: 9, range: 'nope', showNoteNames: false }));
     expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, showNoteNames: false });
+  });
+  it('defaults to simple word feedback and a ±1½ moria range', () => {
+    expect(DEFAULT_SETTINGS.feedback).toBe('simple');
+    expect(toleranceCents(DEFAULT_SETTINGS)).toBeCloseTo(25);
+  });
+  it('carries an old cents tolerance over to the nearest moria choice', () => {
+    for (const [cents, moria] of [
+      [15, 1],
+      [25, 1.5],
+      [40, 2.5],
+    ]) {
+      store.setItem(SETTINGS_KEY, JSON.stringify({ toleranceCents: cents }));
+      expect(loadSettings().toleranceMoria).toBe(moria);
+    }
   });
   it('survives corrupt JSON', () => {
     store.setItem(SETTINGS_KEY, '{not json');

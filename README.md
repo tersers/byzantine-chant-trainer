@@ -105,11 +105,18 @@ Ni *martyria* (the red sign that states the starting note, not sung) and an Ison
 | `src/pitch.ts` | Microphone, analyser and [pitchy](https://github.com/ianprime0509/pitchy) (McLeod pitch method) |
 | `src/calibrate.ts` | Captures a steady Ni (1.3 s window, tolerant of vibrato and glitches) |
 | `src/trainer.ts` | Pure state machine: in tune / high / low, hold-to-advance, per-note stats |
+| `src/feedback.ts` | Smoothed five-band feedback ("A bit high", "Too low") and the gauge needle's easing |
 | `src/audio.ts` | Reference tone and Ison drone, sung by Ison's engine (`src/ison/`, `vendor/ison/`) |
 | `src/ui/` | Screens: welcome, set Ni, trainer, summary |
 
-A note is accepted after it has been held within tolerance for 0.8 s. Scoring pauses while the
-reference tone plays, so the speaker can't pass a note for you.
+A note is accepted after it has been held within the in-tune range for 0.8 s. The range is set in
+moria under Practice settings (±½ to ±4, standard ±1½). Scoring pauses while the reference tone
+plays, so the speaker can't pass a note for you.
+
+Pitch feedback comes in two styles, switchable in settings or with the button under the display:
+**Simple words** (the default) lights one of *Too high / A bit high / In tune / A bit low / Too low*,
+and **Gauge** shows a needle against a moria scale. Both are eased so a wobbly voice doesn't make
+them flicker; "a bit" ends at the in-tune range plus the same again (and never less than about 2 moria more).
 
 ## Adding a neume
 

@@ -309,7 +309,7 @@ svg.ladder {
 }
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 14px 18px;
   margin-top: 14px;
 }
@@ -595,8 +595,9 @@ svg.ladder {
   background: var(--ink);
   opacity: 0;
   transition:
-    top 0.06s linear,
-    opacity 0.15s;
+    top 0.1s linear,
+    opacity 0.15s,
+    background-color 0.2s;
 }
 .needle.on {
   opacity: 1;
@@ -616,6 +617,76 @@ svg.ladder {
   top: -18px;
   transform: translateX(-50%);
   font-size: 12px;
+}
+
+/* Simple feedback: five stacked words, the current one lit. */
+.fb-simple .meter,
+.fb-simple .gauge-only,
+.fb-gauge .words-meter {
+  display: none;
+}
+.words-meter {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.words-meter .level {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.15;
+  opacity: 0.55;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    opacity 0.2s,
+    transform 0.2s;
+}
+.words-meter .level.in-tune {
+  flex: 1.4;
+  font-size: 1.25rem;
+}
+.words-meter .level.lit {
+  opacity: 1;
+  color: #fff;
+  transform: scale(1.04);
+}
+.words-meter .level.too-high.lit {
+  background: var(--high);
+  border-color: var(--high);
+}
+.words-meter .level.bit-high.lit {
+  background: color-mix(in srgb, var(--high) 70%, var(--card));
+  border-color: var(--high);
+}
+.words-meter .level.in-tune.lit {
+  background: var(--green);
+  border-color: var(--green);
+}
+.words-meter .level.bit-low.lit {
+  background: color-mix(in srgb, var(--low) 70%, var(--card));
+  border-color: var(--low);
+}
+.words-meter .level.too-low.lit {
+  background: var(--low);
+  border-color: var(--low);
+}
+.feedback-toggle {
+  align-self: center;
+  font-size: 0.85rem;
+  padding: 0.3em 0.7em;
 }
 
 .verdict {
@@ -869,6 +940,21 @@ svg.ladder {
   }
   .meter {
     min-height: 250px;
+  }
+  .words-meter {
+    min-height: 250px;
+    gap: 4px;
+  }
+  .words-meter .level {
+    font-size: 0.85rem;
+    padding: 2px 3px;
+  }
+  .words-meter .level.in-tune {
+    font-size: 0.95rem;
+  }
+  .feedback-toggle {
+    font-size: 0.75rem;
+    padding: 0.25em 0.5em;
   }
   .meter .ticks span {
     right: 4px;
