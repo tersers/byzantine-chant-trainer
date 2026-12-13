@@ -3,3 +3,4 @@ dist/
 .plan-review/
 *.log
 .DS_Store
+.wrangler/
