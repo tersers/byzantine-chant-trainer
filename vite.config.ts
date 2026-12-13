@@ -8,6 +8,8 @@ export default defineConfig({
   base: BASE,
   build: {
     outDir: `dist${BASE}`,
+    // Keep the AudioWorklet script a real file: some browsers won't load a worklet from a data: URL.
+    assetsInlineLimit: (file) => (file.endsWith('worklet.js') ? false : undefined),
   },
   test: {
     environment: 'node',

@@ -96,11 +96,6 @@ export class Trainer {
     return this.userPause;
   }
 
-  /** The scale degree being sung (0 = Ni), for singing its name. */
-  targetDegree(index = this.index): number {
-    return this.steps[Math.min(index, this.steps.length - 1)].degree;
-  }
-
   targetHz(index = this.index): number {
     const step = this.steps[Math.min(index, this.steps.length - 1)];
     return frequencyForDegree(this.niHz, step.degree);

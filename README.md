@@ -50,6 +50,25 @@ On-screen buttons sing the target, sharp, flat or silence, and `window.__bctSim.
 Add `&seed=3` for a repeatable melody. Production builds ignore `?sim` unless built with
 `VITE_ENABLE_SIM=1`.
 
+## Reference voice
+
+The reference notes and the ison drone are sung by **[Ison](https://github.com/Akashic-Trance-Machines/Ison)**,
+a drone choir synth by Akashic Trance Machines, made for the Byzantine ison
+([web version](https://akashic-trance-machines.github.io/Ison/)). Its choir is a handful of singers per
+note, each with its own vibrato, pitch drift and breathing, through vowel formants, chorus and reverb.
+
+- `vendor/ison/` holds Ison's engine (C, unmodified, from commit `7eafe9e`) and its licence, the
+  [Mozilla Public License 2.0](vendor/ison/LICENSE). See [vendor/ison/README.md](vendor/ison/README.md).
+- `src/ison/ison.wasm` is that engine compiled to WebAssembly (Ison's own web build).
+- `src/ison/worklet.js` (MPL-2.0, adapted from Ison's web app) runs it in an AudioWorklet.
+- `src/ison/voice.ts` sets it up for the trainer: the "Monks in a Cave" preset with only the choir,
+  no shimmer, and exact microtonal pitches (nearest semitone in the key, the rest in the tuning
+  reference). Two engines run, one for the drone and one for the reference tones, each asleep when
+  silent.
+
+MPL-2.0 applies file by file: the Ison files keep their licence, and the rest of this project is
+unaffected.
+
 ## Notation font
 
 Neumes are drawn with the [Neanes](https://github.com/neanes/neanes) Byzantine music font
@@ -86,7 +105,7 @@ Ni *martyria* (the red sign that states the starting note, not sung) and an Ison
 | `src/pitch.ts` | Microphone, analyser and [pitchy](https://github.com/ianprime0509/pitchy) (McLeod pitch method) |
 | `src/calibrate.ts` | Captures a steady Ni (1.3 s window, tolerant of vibrato and glitches) |
 | `src/trainer.ts` | Pure state machine: in tune / high / low, hold-to-advance, per-note stats |
-| `src/audio.ts` | Reference tone and Ison drone |
+| `src/audio.ts` | Reference tone and Ison drone, sung by Ison's engine (`src/ison/`, `vendor/ison/`) |
 | `src/ui/` | Screens: welcome, set Ni, trainer, summary |
 
 A note is accepted after it has been held within tolerance for 0.8 s. Scoring pauses while the
