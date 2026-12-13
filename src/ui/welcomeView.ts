@@ -26,6 +26,14 @@ export function renderWelcome(app: App): void {
       ).join('')}
     </section>
 
+    <div class="actions">
+      <button class="primary" id="start">${ni ? 'Set my Ni again' : 'Start: set my Ni'}</button>
+      ${ni ? `<button id="reuse">Use my last Ni (${fmtHz(ni)})</button>` : ''}
+    </div>
+    <p class="small centre">The trainer listens through your microphone. Audio stays in your browser and is never recorded or uploaded.
+    ${app.simulate ? '<br><strong>Simulated voice mode:</strong> no microphone is used.' : ''}</p>
+    <div id="error" role="alert"></div>
+
     <section class="about">
       <div>
         <h2>The diatonic scale</h2>
@@ -41,14 +49,6 @@ export function renderWelcome(app: App): void {
     </section>
 
     ${settingsPanelHtml(app.settings)}
-
-    <div class="actions">
-      <button class="primary" id="start">${ni ? 'Set my Ni again' : 'Start: set my Ni'}</button>
-      ${ni ? `<button id="reuse">Use my last Ni (${fmtHz(ni)})</button>` : ''}
-    </div>
-    <p class="small centre">The trainer listens through your microphone. Audio stays in your browser and is never recorded or uploaded.
-    ${app.simulate ? '<br><strong>Simulated voice mode:</strong> no microphone is used.' : ''}</p>
-    <div id="error" role="alert"></div>
   </main>`;
   bindSettingsPanel(app, app.root);
 
