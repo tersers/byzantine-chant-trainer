@@ -39,6 +39,12 @@ On-screen buttons sing the target, sharp, flat or silence, and `window.__bctSim.
 Add `&seed=3` for a repeatable melody. Production builds ignore `?sim` unless built with
 `VITE_ENABLE_SIM=1`.
 
+## Notation font
+
+Neumes are drawn with the [Neanes](https://github.com/neanes/neanes) Byzantine music font
+(`src/fonts/Neanes.woff2`), using its SBMuFL codepoints. Its licence has not been confirmed yet;
+see [src/fonts/README.md](src/fonts/README.md).
+
 ## The music theory it uses
 
 **Scale.** The diatonic scale follows the 1881 Patriarchal Music Committee, which divides the octave into
