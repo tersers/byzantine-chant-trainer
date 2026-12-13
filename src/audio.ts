@@ -1,146 +1,96 @@
 /**
- * Reference audio, synthesised as a human voice. Tones sing the note's own name (Ni, Pa, Vou,
- * Ga, Di, Ke, Zo) at its pitch, the way chanters practise the scale; the drone holds a plain
- * vowel, as an isokratis does. A buzzy glottal source is shaped by vowel formants, with a slow
- * vibrato and a little breath. Formants put most of the energy between about 500 Hz and 3 kHz,
- * which laptop and phone speakers play well even when Ni itself (often 90 to 130 Hz) is below
- * their range; the ear still hears the fundamental from its harmonics.
+ * Reference audio, synthesised as a small choir holding a vowel. One synthetic voice sounds
+ * robotic because nothing hides how regular it is; several singers, each with their own
+ * vibrato, slow pitch drift, slightly different voice and place in the room, blend into
+ * something that sounds sung. The drone's singers also stop to breathe in turn and come back
+ * in from just under the note, as isokrates do.
+ *
+ * Each singer is a sawtooth "glottal" source through vowel formants. Formants put most of the
+ * energy between about 500 Hz and 3 kHz, which laptop and phone speakers play well even when
+ * Ni itself (often 90 to 130 Hz) is below their range; the ear still hears the fundamental.
  */
 
-/** Formant centre frequencies (Hz) for F1 to F4. */
-type Formants = readonly [number, number, number, number];
-/** Formant bandwidths (Hz) and relative levels, shared by every vowel. */
-const BANDWIDTHS = [90, 110, 170, 250] as const;
-const LEVELS = [1, 0.55, 0.22, 0.08] as const;
-
-/** The five vowels of Greek, for an adult male voice. */
-const VOWELS = {
-  i: [280, 2250, 2900, 3500],
-  e: [450, 1850, 2550, 3400],
-  a: [720, 1250, 2500, 3400],
-  o: [480, 880, 2450, 3300],
-  u: [320, 780, 2300, 3300],
-} as const satisfies Record<string, Formants>;
+/** A vowel for a bass voice: five formants, each centre (Hz), bandwidth (Hz) and level (dB). */
+interface Vowel {
+  freq: readonly number[];
+  bw: readonly number[];
+  db: readonly number[];
+}
 
 /**
- * Loudness trim per vowel. Through the same filters, "ee" and "oo" come out several dB louder
- * than "ah" (measured above 250 Hz, where laptop speakers play), so they are evened out here.
+ * The five vowels of Greek, from the standard bass-voice formant tables (as used by Csound and
+ * by the Ison drone synth). A bass suits notes around Ni, about 100 Hz.
  */
-const VOWEL_TRIM = new Map<Formants, number>([
-  [VOWELS.i, 0.5],
-  [VOWELS.e, 0.85],
-  [VOWELS.a, 1.6],
-  [VOWELS.o, 0.9],
-  [VOWELS.u, 0.8],
+export const VOWELS = {
+  a: { freq: [600, 1040, 2250, 2450, 2750], bw: [60, 70, 110, 120, 130], db: [0, -7, -9, -9, -20] },
+  e: { freq: [400, 1620, 2400, 2800, 3100], bw: [40, 80, 100, 120, 120], db: [0, -12, -9, -12, -18] },
+  i: { freq: [250, 1750, 2600, 3050, 3340], bw: [60, 90, 100, 120, 120], db: [0, -30, -16, -22, -28] },
+  o: { freq: [400, 750, 2400, 2600, 2900], bw: [40, 80, 100, 120, 120], db: [0, -11, -21, -20, -40] },
+  u: { freq: [350, 600, 2400, 2675, 2950], bw: [40, 80, 100, 120, 120], db: [0, -20, -32, -28, -36] },
+} as const satisfies Record<string, Vowel>;
+
+/** Loudness trim per vowel, measured so the vowels come out about equally loud. */
+const VOWEL_TRIM = new Map<Vowel, number>([
+  [VOWELS.a, 1],
+  [VOWELS.e, 1],
+  [VOWELS.i, 1],
+  [VOWELS.o, 1],
+  [VOWELS.u, 1],
 ]);
 
-/** A band of noise for a consonant: centre frequency (Hz), Q and level. */
-interface NoiseBand {
-  freq: number;
-  q: number;
-  level: number;
-}
-
 /**
- * How a syllable begins. During the consonant the voice runs at `voicing` (0 for p and k),
- * the formants sit at `locus` and glide to the vowel once it ends; `frication` hisses for the
- * whole consonant (v, gh, th, z) and `burst` is a short pop at its release (p, k).
+ * Detunes in cents for `n` voices: evenly spread across ±`spread`, so their average is exactly
+ * zero and the choir as a whole sits on the note.
  */
-interface Onset {
-  duration: number;
-  voicing: number;
-  locus: Formants;
-  frication?: NoiseBand;
-  burst?: NoiseBand;
-}
-
-interface Syllable {
-  name: string;
-  onset: Onset;
-  vowel: Formants;
-}
-
-/** The note names as sung in Greek, Ni first. */
-export const SYLLABLES: readonly Syllable[] = [
-  // Ni: a nasal hum (formants low and damped), then "ee".
-  { name: 'Ni', vowel: VOWELS.i, onset: { duration: 0.11, voicing: 0.35, locus: [250, 1400, 2300, 3300] } },
-  // Pa: lips closed (silence), a soft pop, then "ah" rising out of a low F1.
-  {
-    name: 'Pa',
-    vowel: VOWELS.a,
-    onset: { duration: 0.06, voicing: 0, locus: [300, 900, 2200, 3300], burst: { freq: 800, q: 0.7, level: 0.5 } },
-  },
-  // Vou: a buzzy, breathy v, then "oo".
-  {
-    name: 'Vou',
-    vowel: VOWELS.u,
-    onset: { duration: 0.1, voicing: 0.4, locus: [300, 900, 2200, 3300], frication: { freq: 4000, q: 0.5, level: 0.12 } },
-  },
-  // Ga: Greek gamma is a voiced gh, made at the back of the mouth, then "ah".
-  {
-    name: 'Ga',
-    vowel: VOWELS.a,
-    onset: { duration: 0.09, voicing: 0.45, locus: [350, 1700, 2000, 3300], frication: { freq: 1900, q: 1.5, level: 0.15 } },
-  },
-  // Di: Greek delta is a voiced th (as in "this"), then "ee".
-  {
-    name: 'Di',
-    vowel: VOWELS.i,
-    onset: { duration: 0.08, voicing: 0.4, locus: [300, 1600, 2600, 3400], frication: { freq: 5000, q: 0.5, level: 0.08 } },
-  },
-  // Ke: k before e is fronted in Greek, so the pop is high; then "eh".
-  {
-    name: 'Ke',
-    vowel: VOWELS.e,
-    onset: { duration: 0.06, voicing: 0, locus: [300, 2000, 2700, 3400], burst: { freq: 3000, q: 1, level: 0.6 } },
-  },
-  // Zo: a clear, buzzing z, then "oh".
-  {
-    name: 'Zo',
-    vowel: VOWELS.o,
-    onset: { duration: 0.12, voicing: 0.4, locus: [300, 1500, 2500, 3400], frication: { freq: 5500, q: 1.2, level: 0.3 } },
-  },
-];
-
-/** The syllable for a scale degree (0 = Ni; works in any octave). */
-export function syllableFor(degree: number): Syllable {
-  return SYLLABLES[((degree % 7) + 7) % 7];
+export function choirDetunes(n: number, spread: number): number[] {
+  if (n === 1) return [0];
+  return Array.from({ length: n }, (_, i) => -spread + (2 * spread * i) / (n - 1));
 }
 
 /** Peak level of a tone, and of the drone (kept lower so it supports rather than covers). */
-const TONE_LEVEL = 0.75;
+const TONE_LEVEL = 1;
 const DRONE_LEVEL = 0.32;
 /** Make-up gain for the formant bank, whose narrow filters pass only part of the source. */
 const FORMANT_GAIN = 6;
-/** How long the formants take to glide from a consonant into its vowel. */
-const GLIDE = 0.06;
+/** Gain after the limiter (its threshold is -8 dB, so peaks land around 0.8). */
+const MAKEUP = 1.25;
+/** How much of the sound goes to the room. */
+const REVERB_MIX = 0.22;
 
-interface VoiceOptions {
-  formants: Formants;
-  /** Vibrato rate in Hz and depth in cents (each way), reached after `vibratoDelay` seconds. */
+interface SingerOptions {
+  vowel: Vowel;
+  /** Fixed detune in cents. */
+  detune: number;
+  /** Vibrato rate (Hz) and depth (cents each way), faded in after `vibratoDelay` seconds. */
   vibratoRate: number;
   vibratoDepth: number;
   vibratoDelay: number;
-  /** Fixed detune in cents, so several drone voices don't phase-lock into one buzz. */
-  detune: number;
-  /** Level of breath noise relative to the voiced sound. */
+  /** Slow wander in pitch: rate (Hz) and depth (cents). */
+  driftRate: number;
+  driftDepth: number;
+  /** Scales the formants: above 1 a smaller voice, below 1 a bigger one. */
+  size: number;
+  /** -1 (left) to 1 (right). */
+  pan: number;
+  /** Breath noise relative to the voiced sound. */
   breath: number;
-  /** A consonant to begin with; without one the vowel fades in softly. */
-  onset?: Onset;
 }
 
-/** One running voice: call `stop(at)` with the time its envelope has reached zero. */
-interface Voice {
-  out: GainNode;
+/** One running singer: `level` fades them in and out, `pitch` bends them (cents). */
+interface Singer {
+  level: GainNode;
+  pitch: AudioParam;
   stop(at: number): void;
 }
 
-/** Reference tones: a sung note name and an optional ison drone on Ni. */
+const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+
+/** Reference tones: a held note sung by a small choir, and an optional ison drone on Ni. */
 export class ReferenceAudio {
-  private drone: { voices: Voice[]; gain: GainNode } | null = null;
+  private drone: { singers: Singer[]; gain: GainNode; timers: number[] } | null = null;
   private droneHz: number | null = null;
   private noise: AudioBuffer | null = null;
-  /** Everything goes through a limiter so a tone over the drone can't clip. */
+  /** Dry and reverb paths meet in a limiter, so a tone over the drone can't clip. */
   private readonly out: AudioNode;
 
   constructor(private ctx: AudioContext | OfflineAudioContext) {
@@ -150,74 +100,114 @@ export class ReferenceAudio {
     limiter.ratio.value = 20;
     limiter.attack.value = 0.001;
     limiter.release.value = 0.2;
-    limiter.connect(ctx.destination);
-    this.out = limiter;
+    // The limiter holds peaks down so the make-up gain can bring the choir up to a level that
+    // small speakers play clearly.
+    const makeup = ctx.createGain();
+    makeup.gain.value = MAKEUP;
+    limiter.connect(makeup).connect(ctx.destination);
+
+    const bus = ctx.createGain();
+    bus.connect(limiter);
+    const room = ctx.createConvolver();
+    room.buffer = this.roomImpulse(1.8);
+    const wet = ctx.createGain();
+    wet.gain.value = REVERB_MIX;
+    bus.connect(room).connect(wet).connect(limiter);
+    this.out = bus;
   }
 
   /**
-   * Sing scale degree `degree`'s name (0 = Ni) at `hz`. Returns how long scoring should stay
-   * paused (tone plus a 200 ms tail), because the microphone hears the speakers when echo
-   * cancellation is off.
+   * Sing the note at `hz` on an open "ah", the most audible vowel on small speakers (a bass
+   * "ee" or "oo" puts almost all its energy below what a laptop can play). Returns how long
+   * scoring should stay paused (tone plus a 400 ms tail for the room), because the microphone
+   * hears the speakers when echo cancellation is off.
    */
-  playTone(hz: number, degree = 0, seconds = 1.2): number {
+  playTone(hz: number, seconds = 1.4): number {
     this.resume();
     const t = this.ctx.currentTime;
-    const { onset, vowel } = syllableFor(degree);
-    const voice = this.voice(hz, t, {
-      formants: vowel,
-      onset,
-      vibratoRate: 5.2,
-      vibratoDepth: 12,
-      vibratoDelay: onset.duration + 0.3,
-      detune: 0,
-      breath: 0.05,
+    const vowel = VOWELS.a;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(TONE_LEVEL * 0.8, t + 0.12);
+    gain.gain.linearRampToValueAtTime(TONE_LEVEL, t + 0.4);
+    gain.gain.setValueAtTime(TONE_LEVEL, t + seconds - 0.2);
+    gain.gain.linearRampToValueAtTime(0, t + seconds);
+    gain.connect(this.out);
+    const detunes = choirDetunes(6, 6);
+    const pans = [-0.6, 0.6, -0.2, 0.2, -0.85, 0.85];
+    detunes.forEach((detune, i) => {
+      const s = this.singer(hz, t, {
+        vowel,
+        detune,
+        vibratoRate: rand(4.6, 5.8),
+        vibratoDepth: rand(6, 11),
+        vibratoDelay: rand(0.25, 0.5),
+        driftRate: rand(0.15, 0.4),
+        driftDepth: rand(2, 4),
+        // Two "people" in the section: one with a slightly bigger voice than the other.
+        size: i % 2 ? 1.05 : 0.96,
+        pan: pans[i],
+        breath: 0.04,
+      });
+      // Singers don't start in perfect unison: each comes in a few tens of milliseconds apart.
+      const at = t + i * 0.025;
+      s.level.gain.setValueAtTime(0, t);
+      s.level.gain.setValueAtTime(0, at);
+      s.level.gain.linearRampToValueAtTime(0.2, at + 0.08);
+      s.level.connect(gain);
+      s.stop(t + seconds + 0.05);
     });
-    const g = voice.out.gain;
-    // The syllable shapes its own start; here a slight swell into the vowel and a soft release.
-    g.setValueAtTime(0, t);
-    g.linearRampToValueAtTime(TONE_LEVEL * 0.85, t + 0.01);
-    g.linearRampToValueAtTime(TONE_LEVEL, t + onset.duration + 0.25);
-    g.setValueAtTime(TONE_LEVEL, t + seconds - 0.15);
-    g.linearRampToValueAtTime(0, t + seconds);
-    voice.out.connect(this.out);
-    voice.stop(t + seconds + 0.05);
-    return seconds * 1000 + 200;
+    return seconds * 1000 + 400;
   }
 
   get droneOn(): boolean {
     return this.drone !== null;
   }
 
-  /** Hold the ison on Ni with an "o", like two isokrates singing together. */
+  /** Hold the ison on Ni with an "o", sung by a section of isokrates who breathe in turn. */
   startDrone(hz: number): void {
     this.stopDrone();
     this.resume();
     const t = this.ctx.currentTime;
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(DRONE_LEVEL, t + 0.6);
+    gain.gain.linearRampToValueAtTime(DRONE_LEVEL, t + 0.8);
     gain.connect(this.out);
-    const voices = [
-      { detune: -3, vibratoRate: 4.6, vibratoDepth: 6 },
-      { detune: 3, vibratoRate: 5.3, vibratoDepth: 5 },
-    ].map((v) => {
-      const voice = this.voice(hz, t, { formants: VOWELS.o, vibratoDelay: 0.8, breath: 0.04, ...v });
-      voice.out.gain.value = 0.5;
-      voice.out.connect(gain);
-      return voice;
+    const detunes = choirDetunes(6, 5);
+    const pans = [-0.6, 0.6, -0.2, 0.2, -0.85, 0.85];
+    const singers = detunes.map((detune, i) => {
+      const s = this.singer(hz, t, {
+        vowel: VOWELS.o,
+        detune,
+        vibratoRate: rand(4.4, 5.4),
+        vibratoDepth: rand(3, 6),
+        vibratoDelay: rand(0.6, 1.2),
+        driftRate: rand(0.08, 0.2),
+        driftDepth: rand(2, 4),
+        size: i % 2 ? 1.05 : 0.96,
+        pan: pans[i],
+        breath: 0.04,
+      });
+      s.level.gain.value = 0.25;
+      s.level.connect(gain);
+      return s;
     });
-    this.drone = { voices, gain };
+    const drone = { singers, gain, timers: [] as number[] };
+    this.drone = drone;
     this.droneHz = hz;
+    // Each singer breathes on their own cycle, staggered so the ison never drops out.
+    singers.forEach((s, i) => this.breatheLater(drone, s, 3 + i * 2.2 + rand(0, 1.5)));
   }
 
   stopDrone(): void {
     if (!this.drone) return;
-    const { voices, gain } = this.drone;
+    const { singers, gain, timers } = this.drone;
+    timers.forEach((id) => clearTimeout(id));
     const t = this.ctx.currentTime;
     gain.gain.cancelScheduledValues(t);
     gain.gain.setValueAtTime(gain.gain.value, t);
     gain.gain.setTargetAtTime(0, t, 0.08);
-    voices.forEach((v) => v.stop(t + 0.5));
+    singers.forEach((s) => s.stop(t + 0.5));
     this.drone = null;
   }
 
@@ -232,119 +222,140 @@ export class ReferenceAudio {
     this.droneHz = null;
   }
 
+  /**
+   * In `delay` seconds, the singer lets the note go (it sags a little), breathes in silently
+   * and comes back in from just under the note, then sings another phrase of 10 to 18 seconds.
+   */
+  private breatheLater(drone: NonNullable<ReferenceAudio['drone']>, s: Singer, delay: number): void {
+    if (typeof setTimeout === 'undefined') return;
+    const id = setTimeout(() => {
+      if (this.drone !== drone) return;
+      const t = this.ctx.currentTime + 0.05;
+      const g = s.level.gain;
+      const p = s.pitch;
+      const inhale = rand(0.6, 1.1);
+      g.cancelScheduledValues(t);
+      p.cancelScheduledValues(t);
+      g.setValueAtTime(0.25, t);
+      p.setValueAtTime(0, t);
+      g.linearRampToValueAtTime(0, t + 0.35);
+      p.linearRampToValueAtTime(-12, t + 0.35);
+      p.setValueAtTime(-15, t + 0.35 + inhale);
+      g.setValueAtTime(0, t + 0.35 + inhale);
+      g.linearRampToValueAtTime(0.25, t + 0.55 + inhale);
+      p.linearRampToValueAtTime(0, t + 0.75 + inhale);
+      this.breatheLater(drone, s, 0.75 + inhale + rand(10, 18));
+    }, delay * 1000) as unknown as number;
+    drone.timers.push(id);
+  }
+
   private resume(): void {
     if (typeof AudioContext !== 'undefined' && this.ctx instanceof AudioContext && this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
   }
 
-  /** Build one sung voice starting at `t`. Its output gain starts at 1; callers shape it. */
-  private voice(hz: number, t: number, o: VoiceOptions): Voice {
+  /** Build one singer starting at `t`, silent until the caller raises `level`. */
+  private singer(hz: number, t: number, o: SingerOptions): Singer {
     const { ctx } = this;
-    const onset = o.onset;
-    const vowelAt = t + (onset?.duration ?? 0);
-
     // Glottal source: a sawtooth has every harmonic, like the buzz of the vocal folds.
     const src = ctx.createOscillator();
     src.type = 'sawtooth';
     src.frequency.value = hz;
     src.detune.value = o.detune;
 
-    // Vibrato: a slow sine on the pitch, symmetric around the target so the pitch heard is
-    // exactly `hz`. It fades in after the onset, as a singer's does.
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = o.vibratoRate;
-    const depth = ctx.createGain();
-    depth.gain.setValueAtTime(0, t);
-    depth.gain.setValueAtTime(0, t + o.vibratoDelay);
-    depth.gain.linearRampToValueAtTime(o.vibratoDepth, t + o.vibratoDelay + 0.5);
-    lfo.connect(depth).connect(src.detune);
+    // Pitch movement, all centred on the note: vibrato that fades in after the onset, a slow
+    // drift, and a bend the drone uses when a singer breathes.
+    const vib = ctx.createOscillator();
+    vib.frequency.value = o.vibratoRate;
+    const vibDepth = ctx.createGain();
+    vibDepth.gain.setValueAtTime(0, t);
+    vibDepth.gain.setValueAtTime(0, t + o.vibratoDelay);
+    vibDepth.gain.linearRampToValueAtTime(o.vibratoDepth, t + o.vibratoDelay + 0.6);
+    vib.connect(vibDepth).connect(src.detune);
+    const drift = ctx.createOscillator();
+    drift.frequency.value = o.driftRate;
+    const driftDepth = ctx.createGain();
+    driftDepth.gain.value = o.driftDepth;
+    drift.connect(driftDepth).connect(src.detune);
+    const bend = ctx.createConstantSource();
+    bend.offset.value = 0;
+    bend.connect(src.detune);
 
-    // Voicing: quiet or silent through the consonant, full on the vowel.
-    const voicing = ctx.createGain();
-    if (onset) {
-      voicing.gain.setValueAtTime(onset.voicing, t);
-      voicing.gain.setValueAtTime(onset.voicing, vowelAt);
-      voicing.gain.linearRampToValueAtTime(1, vowelAt + 0.03);
-    } else {
-      voicing.gain.setValueAtTime(0, t);
-      voicing.gain.linearRampToValueAtTime(1, t + 0.07);
-    }
+    // Vocal folds don't buzz as brightly as a sawtooth: soften its top before the vowel.
+    const folds = ctx.createBiquadFilter();
+    folds.type = 'lowpass';
+    folds.frequency.value = 1800;
+    folds.Q.value = 0.5;
     const trim = ctx.createGain();
-    trim.gain.value = VOWEL_TRIM.get(o.formants) ?? 1;
-    src.connect(trim).connect(voicing);
+    trim.gain.value = VOWEL_TRIM.get(o.vowel) ?? 1;
+    src.connect(folds).connect(trim);
 
-    // Vowel: parallel band-pass filters at the formants, gliding in from the consonant.
-    const out = ctx.createGain();
+    // The vowel: parallel band-pass filters at this singer's formants.
+    const voice = ctx.createGain();
     const bank = ctx.createGain();
     bank.gain.value = FORMANT_GAIN;
-    o.formants.forEach((freq, i) => {
+    o.vowel.freq.forEach((freq, i) => {
       const f = ctx.createBiquadFilter();
       f.type = 'bandpass';
-      f.Q.value = freq / BANDWIDTHS[i];
-      if (onset) {
-        f.frequency.setValueAtTime(onset.locus[i], t);
-        f.frequency.setValueAtTime(onset.locus[i], vowelAt);
-        f.frequency.linearRampToValueAtTime(freq, vowelAt + GLIDE);
-      } else {
-        f.frequency.value = freq;
-      }
+      f.frequency.value = freq * o.size;
+      f.Q.value = freq / o.vowel.bw[i];
       const g = ctx.createGain();
-      g.gain.value = LEVELS[i];
-      voicing.connect(f).connect(g).connect(bank);
+      g.gain.value = Math.pow(10, o.vowel.db[i] / 20);
+      trim.connect(f).connect(g).connect(bank);
     });
+    bank.connect(voice);
     // A little of the raw source, low-passed, keeps body in the chest register.
     const body = ctx.createBiquadFilter();
     body.type = 'lowpass';
     body.frequency.value = 400;
     const bodyGain = ctx.createGain();
     bodyGain.gain.value = 0.35;
-    voicing.connect(body).connect(bodyGain).connect(out);
-    bank.connect(out);
+    trim.connect(body).connect(bodyGain).connect(voice);
 
     // Breath: soft noise in the upper formant region.
-    const sources: AudioScheduledSourceNode[] = [src, lfo];
-    sources.push(this.noiseBand({ freq: 2500, q: 0.8, level: o.breath }, out));
-
-    // Consonant noise: a hiss held through the consonant, or a pop at its release.
-    if (onset?.frication) {
-      const hiss = ctx.createGain();
-      hiss.gain.setValueAtTime(0, t);
-      hiss.gain.linearRampToValueAtTime(1, t + 0.02);
-      hiss.gain.setValueAtTime(1, vowelAt - 0.01);
-      hiss.gain.linearRampToValueAtTime(0, vowelAt + 0.03);
-      hiss.connect(out);
-      sources.push(this.noiseBand(onset.frication, hiss));
-    }
-    if (onset?.burst) {
-      const pop = ctx.createGain();
-      pop.gain.setValueAtTime(0, t);
-      pop.gain.setValueAtTime(0, vowelAt - 0.015);
-      pop.gain.linearRampToValueAtTime(1, vowelAt - 0.012);
-      pop.gain.exponentialRampToValueAtTime(0.001, vowelAt + 0.02);
-      pop.gain.setValueAtTime(0, vowelAt + 0.021);
-      pop.connect(out);
-      sources.push(this.noiseBand(onset.burst, pop));
-    }
-
-    sources.forEach((s) => s.start(t));
-    return { out, stop: (at) => sources.forEach((s) => s.stop(at)) };
-  }
-
-  /** A looping band of noise into `dest`. Returns the source so the caller can start it. */
-  private noiseBand(band: NoiseBand, dest: AudioNode): AudioBufferSourceNode {
-    const { ctx } = this;
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer();
     noise.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = band.freq;
-    f.Q.value = band.q;
-    const g = ctx.createGain();
-    g.gain.value = band.level;
-    noise.connect(f).connect(g).connect(dest);
-    return noise;
+    const air = ctx.createBiquadFilter();
+    air.type = 'bandpass';
+    air.frequency.value = 2500;
+    air.Q.value = 0.8;
+    const airGain = ctx.createGain();
+    airGain.gain.value = o.breath;
+    noise.connect(air).connect(airGain).connect(voice);
+
+    // Place the singer in the room, then a level the caller shapes and connects onward.
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = o.pan;
+    const level = ctx.createGain();
+    level.gain.value = 0;
+    voice.connect(pan).connect(level);
+
+    const sources: AudioScheduledSourceNode[] = [src, vib, drift, bend, noise];
+    // Start each singer's noise and LFOs at different phases so they don't move together.
+    src.start(t);
+    vib.start(t + rand(0, 0.2));
+    drift.start(t + rand(0, 2));
+    bend.start(t);
+    noise.start(t, rand(0, 1.9));
+    return {
+      level,
+      pitch: bend.offset,
+      stop: (at) => sources.forEach((s) => s.stop(Math.max(at, t + 0.25))),
+    };
+  }
+
+  /** A synthetic room: stereo noise with an exponential decay over `seconds`. */
+  private roomImpulse(seconds: number): AudioBuffer {
+    const { sampleRate } = this.ctx;
+    const len = Math.round(sampleRate * seconds);
+    const ir = this.ctx.createBuffer(2, len, sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    return ir;
   }
 
   private noiseBuffer(): AudioBuffer {

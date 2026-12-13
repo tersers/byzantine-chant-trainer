@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SYLLABLES, syllableFor } from '../src/audio';
-import { DEGREE_NAMES } from '../src/scale';
+import { choirDetunes } from '../src/audio';
 
-describe('sung note names', () => {
-  it('has one syllable per scale degree, in order', () => {
-    expect(SYLLABLES.map((s) => s.name)).toEqual([...DEGREE_NAMES]);
-  });
-  it('picks the same syllable in every octave', () => {
-    expect(syllableFor(0).name).toBe('Ni');
-    expect(syllableFor(7).name).toBe('Ni');
-    expect(syllableFor(-1).name).toBe('Zo');
-    expect(syllableFor(-3).name).toBe('Di');
+describe('choir detuning', () => {
+  it('spreads voices evenly around the note so the choir stays in tune', () => {
+    const d = choirDetunes(6, 6);
+    expect(d[0]).toBe(-6);
+    expect(d[5]).toBe(6);
+    expect(d.reduce((a, b) => a + b, 0)).toBeCloseTo(0, 10);
+    expect(choirDetunes(1, 6)).toEqual([0]);
   });
 });
