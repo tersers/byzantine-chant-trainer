@@ -13,9 +13,13 @@ import { DP_COUNT, DRONE_SETTINGS, MONKS_PRESET, NUM_LFOS, TONE_SETTINGS, pitchP
 
 /** Level of a reference tone, and of the drone (kept lower so it supports rather than covers). */
 const TONE_LEVEL = 1;
-const DRONE_LEVEL = 0.35;
-/** The RMS level the tone engine evens every note out to. */
-const TONE_RMS = 0.2;
+const DRONE_LEVEL = 0.7;
+/** The drone's level while a tone sounds over it (about −9 dB). */
+const DRONE_DUCK = 0.35;
+/** The RMS level, above 250 Hz, that the tone engine evens every note out to. */
+const TONE_RMS = 0.3;
+/** Low cut on the tones (Hz), so the gain goes into what speakers play rather than into peaks. */
+const TONE_LOW_CUT = 150;
 /** Singers per note (Ison's default). */
 const LAYERS = 6;
 /**
@@ -27,6 +31,8 @@ const TONE_LEAD = 0.12;
 interface Engine {
   node: AudioWorkletNode;
   gate: GainNode;
+  /** A second gain after the gate, for ducking the drone under a tone. */
+  duck: GainNode;
 }
 
 /** Reference tones: a held note on request and an optional ison drone on Ni. */
@@ -41,7 +47,7 @@ export class ReferenceAudio {
 
   constructor(private ctx: AudioContext | OfflineAudioContext) {
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -3;
+    limiter.threshold.value = -2;
     limiter.knee.value = 4;
     limiter.ratio.value = 20;
     limiter.attack.value = 0.002;
@@ -60,18 +66,19 @@ export class ReferenceAudio {
       }),
       this.ctx.audioWorklet.addModule(workletUrl),
     ]);
-    const make = (params: ParamSet, level: number): Engine => {
+    const make = (params: ParamSet, level: number, lowCut: number): Engine => {
       const node = new AudioWorkletNode(this.ctx, 'ison-voice', {
         numberOfInputs: 0,
         outputChannelCount: [2],
-        processorOptions: { bytes, preset: MONKS_PRESET, paramCount: DP_COUNT, lfoCount: NUM_LFOS, params, layers: LAYERS, level },
+        processorOptions: { bytes, preset: MONKS_PRESET, paramCount: DP_COUNT, lfoCount: NUM_LFOS, params, layers: LAYERS, level, lowCut },
       });
       const gate = this.ctx.createGain();
       gate.gain.value = 0;
-      node.connect(gate).connect(this.out);
-      return { node, gate };
+      const duck = this.ctx.createGain();
+      node.connect(gate).connect(duck).connect(this.out);
+      return { node, gate, duck };
     };
-    return { tone: make(TONE_SETTINGS, TONE_RMS), drone: make(DRONE_SETTINGS, 0) };
+    return { tone: make(TONE_SETTINGS, TONE_RMS, TONE_LOW_CUT), drone: make(DRONE_SETTINGS, 0, 0) };
   }
 
   /**
@@ -80,8 +87,16 @@ export class ReferenceAudio {
    */
   playTone(hz: number, seconds = 1.2): number {
     this.resume();
-    void this.engines.then(({ tone }) => {
+    void this.engines.then(({ tone, drone }) => {
       const t = this.ctx.currentTime + TONE_LEAD;
+      // The drone steps back while the tone sounds, so the note asked for stands out (and the two
+      // together stay below clipping).
+      const d = drone.duck.gain;
+      d.cancelScheduledValues(this.ctx.currentTime);
+      d.setValueAtTime(d.value, this.ctx.currentTime);
+      d.linearRampToValueAtTime(DRONE_DUCK, t);
+      d.setValueAtTime(DRONE_DUCK, t + seconds - 0.1);
+      d.linearRampToValueAtTime(1, t + seconds + 0.4);
       clearTimeout(this.toneSleep);
       // A fresh start for every tone: no tail of the last note under this one.
       tone.node.port.postMessage({ reset: true, params: pitchParams(hz), awake: true });

@@ -6,6 +6,13 @@
 
 const BLOCK = 128;
 
+/** Untouched below 0.75; above, bends smoothly so a peak never passes 0.95. */
+function softLimit(v) {
+  const m = Math.abs(v);
+  if (m <= 0.75) return v;
+  return Math.sign(v) * (0.75 + 0.2 * Math.tanh((m - 0.75) / 0.2));
+}
+
 class IsonVoiceProcessor extends AudioWorkletProcessor {
   constructor(opts) {
     super();
@@ -34,11 +41,19 @@ class IsonVoiceProcessor extends AudioWorkletProcessor {
 
     this.awake = false;
     // Optional level control: Ison's vowels make some notes much louder than others, which a reference
-    // tone shouldn't be. It follows the output's level and evens it out towards `level` (RMS).
+    // tone shouldn't be. It follows the level above 250 Hz (what laptop and phone speakers play; a low
+    // Ni's fundamental is below that) and evens it out towards `level` (RMS).
     this.level = o.level || 0;
     this.env = this.level * this.level;
     this.gain = 1;
     this.envK = 1 - Math.exp(-BLOCK / (sampleRate * 0.08));
+    this.hpA = Math.exp((-2 * Math.PI * 250) / sampleRate);
+    this.hpY = 0;
+    this.hpX = 0;
+    // Optional low cut (one-pole high-pass, Hz) before the gain: a low Ni's fundamental carries most of
+    // the peaks but little of what speakers play, so trimming it leaves room to be louder without clipping.
+    this.cutA = o.lowCut ? Math.exp((-2 * Math.PI * o.lowCut) / sampleRate) : 0;
+    this.cut = [0, 0, 0, 0]; // y and x for left and right
     this.port.onmessage = (ev) => {
       const d = ev.data;
       if (d.reset) this.reset();
@@ -61,6 +76,8 @@ class IsonVoiceProcessor extends AudioWorkletProcessor {
     this.x.drone_set_sample_rate(this.e, sampleRate);
     this.env = this.level * this.level;
     this.gain = 1;
+    this.hpY = this.hpX = 0;
+    this.cut.fill(0);
   }
 
   set(params) {
@@ -75,17 +92,36 @@ class IsonVoiceProcessor extends AudioWorkletProcessor {
       const k = Math.min(BLOCK, l.length - at);
       this.x.drone_render(this.e, this.L, this.R, k);
       const a = this.f32(this.L, k), b = this.f32(this.R, k);
+      if (this.cutA) {
+        const c = this.cutA, z = this.cut;
+        for (let i = 0; i < k; i++) {
+          z[0] = c * (z[0] + a[i] - z[1]);
+          z[1] = a[i];
+          a[i] = z[0];
+          z[2] = c * (z[2] + b[i] - z[3]);
+          z[3] = b[i];
+          b[i] = z[2];
+        }
+      }
       let g0 = this.gain, g1 = 1;
       if (this.level > 0) {
-        let ms = 0;
-        for (let i = 0; i < k; i++) ms += (a[i] * a[i] + b[i] * b[i]) / 2;
+        let ms = 0, y = this.hpY, px = this.hpX;
+        const hp = this.hpA;
+        for (let i = 0; i < k; i++) {
+          const m = (a[i] + b[i]) / 2;
+          y = hp * (y + m - px);
+          px = m;
+          ms += y * y;
+        }
+        this.hpY = y;
+        this.hpX = px;
         this.env += (ms / k - this.env) * this.envK;
-        g1 = Math.min(6, Math.max(0.5, this.level / Math.sqrt(this.env + 1e-9)));
+        g1 = Math.min(8, Math.max(0.5, this.level / Math.sqrt(this.env + 1e-9)));
       }
       const gs = (g1 - g0) / k;
       for (let i = 0; i < k; i++) {
-        l[at + i] = a[i] * g0;
-        r[at + i] = b[i] * g0;
+        l[at + i] = softLimit(a[i] * g0);
+        r[at + i] = softLimit(b[i] * g0);
         g0 += gs;
       }
       this.gain = g1;
