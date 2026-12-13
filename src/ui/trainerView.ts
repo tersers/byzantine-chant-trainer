@@ -98,7 +98,7 @@ export function renderTrainer(app: App): void {
   if (s.drone) ref.startDrone(ni);
   let playbackTimer = 0;
   $(root, '#play').addEventListener('click', () => {
-    const ms = ref.playTone(trainer.targetHz());
+    const ms = ref.playTone(trainer.targetHz(), trainer.targetDegree());
     trainer.setPausedForPlayback(true);
     clearTimeout(playbackTimer);
     playbackTimer = window.setTimeout(() => trainer.setPausedForPlayback(false), ms);
