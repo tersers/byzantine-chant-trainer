@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { NiCalibrator, niRangeTip } from '../calibrate';
-import { frequencyForDegree, nearestWesternNote } from '../scale';
+import { frequencyForDegree, pianoNoteLabel } from '../scale';
 import { RANGES } from '../settings';
 import { $, esc, fmtHz } from './dom';
 
@@ -18,7 +18,7 @@ export function renderCalibrate(app: App): void {
     for a couple of seconds. Every other note is measured from this one.</p>
     <div class="ring-wrap" aria-live="polite">
       <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="fill" cx="60" cy="60" r="52" pathLength="100"/></svg>
-      <div class="ring-text"><div class="hz" id="cal-hz">–</div><div class="small" id="cal-note">Listening…</div></div>
+      <div class="ring-text"><div class="hz" id="cal-hz">–</div><div class="small" id="cal-note" title="A cent is a hundredth of a piano semitone.">Listening…</div></div>
     </div>
     <p class="status" id="cal-status">Start singing when you are ready.</p>
     <div id="cal-tip"></div>
@@ -55,7 +55,7 @@ export function renderCalibrate(app: App): void {
         fill.style.strokeDashoffset = String(100 - s.progress * 100);
         if (s.currentHz) {
           hzEl.textContent = fmtHz(s.currentHz);
-          noteEl.textContent = `≈ ${nearestWesternNote(s.currentHz).name}`;
+          noteEl.textContent = pianoNoteLabel(s.currentHz).note;
           statusEl.textContent = s.steady ? 'Good, keep holding…' : 'Hold the note steady…';
         } else {
           statusEl.textContent = f.rms > 0.015 ? 'I can hear sound but not a clear note. Sing a steady vowel.' : 'Start singing when you are ready.';
@@ -79,11 +79,11 @@ export function renderCalibrate(app: App): void {
   };
 
   const captured = (hz: number) => {
-    const w = nearestWesternNote(hz);
+    const w = pianoNoteLabel(hz);
     app.root.querySelector('.ring')!.classList.add('done');
     fill.style.strokeDashoffset = '0';
     hzEl.textContent = fmtHz(hz);
-    noteEl.textContent = `≈ ${w.name}${w.cents ? ` ${w.cents > 0 ? '+' : ''}${w.cents}¢` : ''}`;
+    noteEl.innerHTML = esc(w.note) + (w.offset ? `<br>${esc(w.offset)}` : '');
     statusEl.innerHTML = `Your Ni is <strong>${fmtHz(hz)}</strong>.`;
     const range = RANGES[app.settings.range];
     const tip = niRangeTip(hz);

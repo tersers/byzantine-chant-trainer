@@ -109,3 +109,14 @@ export function nearestWesternNote(hz: number): { name: string; cents: number } 
   const name = WESTERN[((rounded % 12) + 12) % 12] + (Math.floor(rounded / 12) - 1);
   return { name, cents: Math.round((midi - rounded) * 100) };
 }
+
+/**
+ * Plain-language label for the nearest piano note, e.g. "Near piano G2" and "43 cents below".
+ * A cent is a hundredth of a piano semitone. `offset` is empty when the note is spot on.
+ */
+export function pianoNoteLabel(hz: number): { note: string; offset: string } {
+  const { name, cents } = nearestWesternNote(hz);
+  if (cents === 0) return { note: `Piano ${name}`, offset: '' };
+  const n = Math.abs(cents);
+  return { note: `Near piano ${name}`, offset: `${n} ${n === 1 ? 'cent' : 'cents'} ${cents < 0 ? 'below' : 'above'}` };
+}
