@@ -15,10 +15,17 @@ describe('neumes', () => {
     expect(neumeById('oligon')).toBe(OLIGON);
     expect(() => neumeById('petasti')).toThrow();
   });
+  it('use the SBMuFL codepoints of the Neanes font', () => {
+    expect(ISON.glyph).toBe(String.fromCodePoint(0xe000));
+    expect(OLIGON.glyph).toBe(String.fromCodePoint(0xe001));
+    expect(APOSTROPHOS.glyph).toBe(String.fromCodePoint(0xe021));
+  });
   it('render accessible SVG', () => {
     const svg = neumeSvg(APOSTROPHOS);
     expect(svg).toMatch(/^<svg[^>]+role="img"[^>]+aria-label="Apóstrophos"/);
-    expect(svg).toContain(APOSTROPHOS.path);
+    expect(svg).toContain('font-family="Neanes"');
+    expect(svg).toContain('\uE021');
     expect(niMartyriaSvg()).toContain('aria-label="Martyria: Ni"');
+    expect(niMartyriaSvg()).toContain('\uE138\uE151');
   });
 });

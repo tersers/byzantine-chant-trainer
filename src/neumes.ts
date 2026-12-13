@@ -7,7 +7,10 @@
  * steps, [−1, −1], not a single −2 leap) and stacked compounds (e.g. Oligon + Kentima) will
  * need `interval` to become `steps: number[]` and composite glyphs when they are added.
  *
- * Glyphs are drawn in a 100 × 60 viewBox, baseline around y = 40, authored for this project.
+ * Glyphs come from the Neanes font (src/fonts/Neanes.woff2), which follows the SBMuFL layout:
+ * each sign sits at a fixed Private Use Area codepoint, listed in Neanes's
+ * `sbmufl/glyphnames.json` (e.g. ison = U+E000). Stacked signs, such as the martyria's note and
+ * root sign, are placed by the font's own mark positioning when typed one after the other.
  */
 
 export interface Neume {
@@ -17,9 +20,14 @@ export interface Neume {
   /** Diatonic steps from the previous note: 0 = same, +1 = one step up, −1 = one step down. */
   interval: number;
   description: string;
-  /** SVG path data in a 100 × 60 viewBox. */
-  path: string;
+  /** SBMuFL glyph name, as in Neanes's glyphnames.json. */
+  glyphName: string;
+  /** The glyph's character (SBMuFL codepoint) in the Neanes font. */
+  glyph: string;
 }
+
+/** Font family name registered by the @font-face rule in style.css. */
+export const NEUME_FONT = 'Neanes';
 
 export const ISON: Neume = {
   id: 'ison',
@@ -27,10 +35,8 @@ export const ISON: Neume = {
   greekName: 'Ίσον',
   interval: 0,
   description: 'Repeat the same note.',
-  // A flat stroke whose left end curls up into a hook, with a rounded right end.
-  path:
-    'M12 16 C9 16 8 19 9 22 C11 33 18 41 32 41 L84 41 C89 41 91 38 91 35 C91 32 89 30 84 30 ' +
-    'L33 30 C26 30 22 27 20 22 C18 17 16 16 12 16 Z',
+  glyphName: 'ison',
+  glyph: '',
 };
 
 export const OLIGON: Neume = {
@@ -39,8 +45,8 @@ export const OLIGON: Neume = {
   greekName: 'Ολίγον',
   interval: 1,
   description: 'Move up one step.',
-  // A slightly rising bar, thin on the left and thickening to a blunt right end.
-  path: 'M12 40 C30 37 55 32 80 25 C86 23 91 25 91 30 C91 35 87 38 82 39 C58 42 34 43 13 43 C10 43 10 40 12 40 Z',
+  glyphName: 'oligon',
+  glyph: '',
 };
 
 export const APOSTROPHOS: Neume = {
@@ -49,13 +55,15 @@ export const APOSTROPHOS: Neume = {
   greekName: 'Απόστροφος',
   interval: -1,
   description: 'Move down one step.',
-  // A comma-like crescent: a round head at the top curving down and to the left into a tail.
-  path:
-    'M56 14 C64 14 69 20 68 28 C67 38 58 47 45 52 C43 53 42 51 44 50 C52 45 56 39 56 34 ' +
-    'C50 35 45 31 45 25 C45 18 50 14 56 14 Z',
+  glyphName: 'apostrofos',
+  glyph: '',
 };
 
 export const NEUMES: readonly Neume[] = [ISON, OLIGON, APOSTROPHOS];
+
+/** Martyria signs (SBMuFL names): the note letter Ni, and the diatonic root sign used on Ni. */
+export const MARTYRIA_NOTE_NI = ''; // martyriaNoteNi
+export const MARTYRIA_ROOT_DELTA = ''; // martyriaDeltaBelow
 
 export function neumeById(id: string): Neume {
   const n = NEUMES.find((x) => x.id === id);
@@ -63,18 +71,20 @@ export function neumeById(id: string): Neume {
   return n;
 }
 
+/**
+ * A neume as an inline SVG holding one character of the Neanes font. The SVG keeps a fixed
+ * 100 × 60 frame (in tenths: 1000 × 600) so that CSS can size it like an image, and all neumes
+ * share one baseline, as they do on a line of notation.
+ */
 export function neumeSvg(neume: Neume, className = 'neume'): string {
-  return `<svg class="${className}" viewBox="0 0 100 60" role="img" aria-label="${neume.name}"><path d="${neume.path}"/></svg>`;
+  return `<svg class="${className}" viewBox="0 0 1000 600" role="img" aria-label="${neume.name}"><text x="500" y="536" font-size="620" text-anchor="middle" font-family="${NEUME_FONT}">${neume.glyph}</text></svg>`;
 }
 
 /**
  * The Ni martyria (μαρτυρία, "witness"): written at the start of a line to state the
- * starting note. It is not sung. Drawn as the letter Ν over the diatonic Ni sign.
+ * starting note. It is not sung. In the diatonic scale it is the note letter Ni over the
+ * delta-shaped root sign; the font stacks the two.
  */
 export function niMartyriaSvg(className = 'martyria'): string {
-  return `<svg class="${className}" viewBox="0 0 60 80" role="img" aria-label="Martyria: Ni">
-    <text x="30" y="36" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-style="italic">Νη</text>
-    <path d="M18 52 C24 46 36 46 40 52 C43 57 38 63 31 62 C26 61 25 56 29 55 C32 54 34 57 32 58 M40 52 C44 56 46 62 44 70"
-      fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
-  </svg>`;
+  return `<svg class="${className}" viewBox="0 0 600 800" role="img" aria-label="Martyria: Ni"><text x="-64" y="337" font-size="750" font-family="${NEUME_FONT}">${MARTYRIA_NOTE_NI}${MARTYRIA_ROOT_DELTA}</text></svg>`;
 }

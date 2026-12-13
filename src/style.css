@@ -1,3 +1,10 @@
+/* Byzantine neumes: the Neanes font (SBMuFL layout). See src/fonts/README.md. */
+@font-face {
+  font-family: 'Neanes';
+  src: url('./fonts/Neanes.woff2') format('woff2');
+  font-display: block;
+}
+
 :root {
   --paper: #f7f1e4;
   --paper-2: #efe5d0;
