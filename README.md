@@ -18,22 +18,33 @@ Requires Node 22 or later and [pnpm](https://pnpm.io) (`corepack enable` picks u
 
 ```bash
 pnpm install
-pnpm dev           # http://localhost:5173
+pnpm dev           # http://localhost:5173/byzantine-chant/
 pnpm test          # unit tests (Vitest)
 pnpm lint          # ESLint
-pnpm build         # type-check and build to dist/
+pnpm build         # type-check and build to dist/byzantine-chant/
 ```
 
-The microphone only works on `https://` pages or on `localhost`. Pushing to `main` deploys to GitHub
-Pages through `.github/workflows/pages.yml` once Pages is set to "GitHub Actions" in the repository
-settings.
+The microphone only works on `https://` pages or on `localhost`.
+
+## Hosting
+
+The live site is **https://tasos.ca/byzantine-chant/**.
+
+- Pushing to `main` builds the app and deploys `dist/` to the Cloudflare Pages project
+  `byzantine-chant` (`.github/workflows/deploy.yml`). It needs the repository secrets
+  `CLOUDFLARE_API_TOKEN` (a token with Cloudflare Pages: Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+- The app is built with the base path `/byzantine-chant/` into `dist/byzantine-chant/`, so the Pages
+  project serves it at `https://byzantine-chant.pages.dev/byzantine-chant/`.
+- tasos.ca itself is a different Pages project, so a small Worker (`worker/`) claims
+  `tasos.ca/byzantine-chant*` and passes those requests through to the Pages project. Redeploy it with
+  `cd worker && npx wrangler deploy` only if it changes.
 
 Headphones are recommended if you use the Ison drone. Browser echo cancellation is switched off
 (it distorts pitch), so the microphone would otherwise hear the drone.
 
 ### Simulated voice (for demos and testing)
 
-In development, open `http://localhost:5173/?sim=1` to replace the microphone with a synthetic voice.
+In development, open `http://localhost:5173/byzantine-chant/?sim=1` to replace the microphone with a synthetic voice.
 On-screen buttons sing the target, sharp, flat or silence, and `window.__bctSim.setFrequency(hz)` /
 `setMuted(bool)` drive it from scripts. The same audio analysis code runs as with a real microphone.
 Add `&seed=3` for a repeatable melody. Production builds ignore `?sim` unless built with

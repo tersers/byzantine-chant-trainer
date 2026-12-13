@@ -1,0 +1,12 @@
+// Deploy from this folder with `npx wrangler deploy`. Only needed when this Worker changes;
+// the app itself deploys to Cloudflare Pages from GitHub Actions.
+{
+  "name": "byzantine-chant-route",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "tasos.ca/byzantine-chant", "zone_name": "tasos.ca" },
+    { "pattern": "tasos.ca/byzantine-chant/*", "zone_name": "tasos.ca" }
+  ]
+}
