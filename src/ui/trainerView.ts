@@ -1,12 +1,13 @@
 import type { App } from '../app';
 import { generateExercise, seededRandom } from '../exercise';
+import { Smoother } from '../feedback';
 import { neumeSvg } from '../neumes';
 import { centsOffset, degreeName, nearestWesternNote } from '../scale';
-import { RANGES } from '../settings';
+import { RANGES, toleranceCents } from '../settings';
 import { Trainer } from '../trainer';
 import { $, fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 import { highlightRung, ladderSvg, placeVoice } from './ladder';
-import { Meter, meterHtml } from './meter';
+import { Meter, meterHtml, toggleLabel } from './meter';
 import { NeumeStrip, neumeStripHtml } from './neumeStrip';
 
 export function renderTrainer(app: App): void {
@@ -18,6 +19,7 @@ export function renderTrainer(app: App): void {
   }
   const s = app.settings;
   const range = RANGES[s.range];
+  const tolerance = toleranceCents(s);
   const steps = generateExercise({
     mode: s.mode,
     length: s.length,
@@ -25,10 +27,10 @@ export function renderTrainer(app: App): void {
     maxDegree: range.max,
     random: app.seed !== null ? seededRandom(app.seed) : Math.random,
   });
-  const trainer = new Trainer(steps, ni, { toleranceCents: s.toleranceCents });
+  const trainer = new Trainer(steps, ni, { toleranceCents: tolerance });
 
   app.root.innerHTML = `
-  <main class="screen train${s.showNoteNames ? '' : ' hide-names'}">
+  <main class="screen train fb-${s.feedback}${s.showNoteNames ? '' : ' hide-names'}">
     <h1 class="visually-hidden" tabindex="-1">Singing exercise</h1>
     <div class="topbar">
       <div class="ni-badge"><span class="small">Ni</span> <strong>${fmtHz(ni)}</strong> <span class="small">≈ ${nearestWesternNote(ni).name}</span></div>
@@ -58,7 +60,7 @@ export function renderTrainer(app: App): void {
         </div>
         <p class="small muted">${isIOS() ? IOS_HEADPHONES_TIP : 'Use headphones for the drone so the microphone only hears you.'}</p>
       </div>
-      ${meterHtml(s.toleranceCents)}
+      ${meterHtml(tolerance, s.feedback)}
       <div class="ladder-wrap">${ladderSvg({ min: range.min, max: range.max, target: 0, height: 320 })}</div>
     </section>
 
@@ -73,7 +75,9 @@ export function renderTrainer(app: App): void {
 
   const root = app.root;
   const strip = new NeumeStrip(root);
-  const meter = new Meter(root);
+  const meter = new Meter(root, tolerance, s.feedback);
+  // Ease the ladder's voice dot too, so it glides instead of twitching.
+  const dotEase = new Smoother(120);
   const ladder = $<SVGSVGElement>(root, '.ladder');
   let simTarget = trainer.targetHz(0);
   const backBtn = $<HTMLButtonElement>(root, '#back');
@@ -132,6 +136,15 @@ export function renderTrainer(app: App): void {
     tracker.resetSmoothing();
     showStep(trainer.currentIndex);
   };
+  $(root, '#feedback-toggle').addEventListener('click', (e) => {
+    const style = app.settings.feedback === 'simple' ? 'gauge' : 'simple';
+    app.updateSettings({ feedback: style });
+    meter.style = style;
+    const screen = root.querySelector('.train')!;
+    screen.classList.toggle('fb-simple', style === 'simple');
+    screen.classList.toggle('fb-gauge', style === 'gauge');
+    (e.currentTarget as HTMLButtonElement).textContent = toggleLabel(style);
+  });
   $(root, '#skip').addEventListener('click', skip);
   backBtn.addEventListener('click', back);
   // ← goes back a note, → skips one. Ignored while typing or with a modifier held.
@@ -175,8 +188,8 @@ export function renderTrainer(app: App): void {
   trainer.start(performance.now());
   const unsubscribe = tracker.onFrame((f) => {
     const fr = trainer.push(f.t, f.hz);
-    meter.update(fr, { niHz: ni, hz: f.hz, targetDegree: steps[fr.index]?.degree ?? 0, tolerance: s.toleranceCents });
-    placeVoice(ladder, f.hz && fr.verdict !== 'paused' ? centsOffset(f.hz, ni) : null);
+    meter.update(fr, { t: f.t, niHz: ni, hz: f.hz, targetDegree: steps[fr.index]?.degree ?? 0 });
+    placeVoice(ladder, dotEase.push(f.t, f.hz && fr.verdict !== 'paused' ? centsOffset(f.hz, ni) : null));
     if (fr.advanced) {
       strip.mark(fr.index, 'hit');
       tracker.resetSmoothing();
