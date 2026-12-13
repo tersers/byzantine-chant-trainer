@@ -4,7 +4,7 @@ import { neumeSvg } from '../neumes';
 import { centsOffset, degreeName, nearestWesternNote } from '../scale';
 import { RANGES } from '../settings';
 import { Trainer } from '../trainer';
-import { $, fmtHz } from './dom';
+import { $, fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 import { highlightRung, ladderSvg, placeVoice } from './ladder';
 import { Meter, meterHtml } from './meter';
 import { NeumeStrip, neumeStripHtml } from './neumeStrip';
@@ -56,7 +56,7 @@ export function renderTrainer(app: App): void {
           <button id="back" class="ghost" title="Previous note (←)" aria-keyshortcuts="ArrowLeft" disabled>◀ Back</button>
           <button id="skip" class="ghost" title="Skip note (→)" aria-keyshortcuts="ArrowRight">Skip note</button>
         </div>
-        <p class="small muted">Use headphones for the drone so the microphone only hears you.</p>
+        <p class="small muted">${isIOS() ? IOS_HEADPHONES_TIP : 'Use headphones for the drone so the microphone only hears you.'}</p>
       </div>
       ${meterHtml(s.toleranceCents)}
       <div class="ladder-wrap">${ladderSvg({ min: range.min, max: range.max, target: 0, height: 320 })}</div>

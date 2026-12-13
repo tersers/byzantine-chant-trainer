@@ -1,6 +1,6 @@
 import type { App } from '../app';
 import { NEUMES, neumeSvg } from '../neumes';
-import { fmtHz } from './dom';
+import { fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 import { showError } from './errors';
 import { ladderSvg } from './ladder';
 import { bindSettingsPanel, settingsPanelHtml } from './settingsPanel';
@@ -32,6 +32,7 @@ export function renderWelcome(app: App): void {
     </div>
     <p class="small centre">The trainer listens through your microphone. Audio stays in your browser and is never recorded or uploaded.
     ${app.simulate ? '<br><strong>Simulated voice mode:</strong> no microphone is used.' : ''}</p>
+    ${isIOS() ? `<p class="tip">🎧 ${IOS_HEADPHONES_TIP}</p>` : ''}
     <div id="error" role="alert"></div>
 
     <section class="about">

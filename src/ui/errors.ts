@@ -1,9 +1,5 @@
 import { MicError } from '../pitch';
-import { esc } from './dom';
-
-/** iPhone, iPod, or an iPad (which reports itself as a Mac, but with a touch screen). */
-const isIOS = () =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+import { esc, isIOS } from './dom';
 
 export function micErrorMessage(e: unknown): string {
   if (e instanceof MicError) {
