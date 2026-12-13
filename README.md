@@ -28,16 +28,16 @@ The microphone only works on `https://` pages or on `localhost`.
 
 ## Hosting
 
-The live site is **https://tasos.ca/byzantine-chant/**.
+The live site is **https://tasos.ca/byzantine-chant/**, served by Cloudflare.
 
-- Pushing to `main` builds the app and deploys `dist/` to the Cloudflare Pages project
-  `byzantine-chant` (`.github/workflows/deploy.yml`). It needs the repository secrets
-  `CLOUDFLARE_API_TOKEN` (a token with Cloudflare Pages: Edit) and `CLOUDFLARE_ACCOUNT_ID`.
-- The app is built with the base path `/byzantine-chant/` into `dist/byzantine-chant/`, so the Pages
-  project serves it at `https://byzantine-chant.pages.dev/byzantine-chant/`.
-- tasos.ca itself is a different Pages project, so a small Worker (`worker/`) claims
-  `tasos.ca/byzantine-chant*` and passes those requests through to the Pages project. Redeploy it with
-  `cd worker && npx wrangler deploy` only if it changes.
+- The app is built with the base path `/byzantine-chant/` into `dist/byzantine-chant/`.
+- `wrangler.jsonc` defines a Cloudflare Worker, `byzantine-chant`, that serves `dist/` as static assets
+  on the routes `tasos.ca/byzantine-chant` and `tasos.ca/byzantine-chant/*`. This is Cloudflare's
+  successor to Pages. The rest of tasos.ca is a separate project and isn't affected.
+- Pushing to `main` runs `.github/workflows/deploy.yml`, which tests, builds and runs `wrangler deploy`.
+  It needs the repository secrets `CLOUDFLARE_API_TOKEN` (from the "Edit Cloudflare Workers" token
+  template) and `CLOUDFLARE_ACCOUNT_ID`.
+- To deploy by hand: `pnpm build && npx wrangler deploy`.
 
 Headphones are recommended if you use the Ison drone. Browser echo cancellation is switched off
 (it distorts pitch), so the microphone would otherwise hear the drone.
