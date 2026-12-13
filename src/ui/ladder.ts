@@ -37,29 +37,25 @@ const STEP_X = 104;
 const r = (n: number) => Math.round(n * 100) / 100;
 /** Half the height of the step number's digits, measured from its visual centre. */
 const DIGIT_HALF = 5;
-/** Space kept clear between an arrow's tip and its rung. */
-const RUNG_GAP = 2;
-const ARROW_MAX = 5;
-const ARROW_MIN = 2.5;
+const LINE_MIN = 2;
 
 /**
- * The step size between two rungs, with a small ▲ above it and ▼ below it pointing at the
- * rungs it spans. The arrows shrink to fit tight gaps and are left out when there is no room.
+ * The step size between two rungs, with a short vertical line above and below it reaching
+ * toward the rungs it spans. The lines are left out when a gap is too tight for them.
  */
 function stepMarker(moria: number, top: number, bottom: number): string {
   const mid = (top + bottom) / 2;
-  const room = (bottom - top) / 2 - DIGIT_HALF - RUNG_GAP;
-  const gap = Math.min(3, Math.max(1, room * 0.3));
-  const base = DIGIT_HALF + gap;
-  const h = Math.min(ARROW_MAX, room - gap);
-  let arrows = '';
-  if (h >= ARROW_MIN) {
-    const w = h * 0.8;
-    const tri = (baseY: number, tipY: number) =>
-      `<path class="step-arrow" d="M${STEP_X - w} ${r(baseY)}L${STEP_X + w} ${r(baseY)}L${STEP_X} ${r(tipY)}Z"/>`;
-    arrows = tri(mid - base, mid - base - h) + tri(mid + base, mid + base + h);
+  const room = (bottom - top) / 2 - DIGIT_HALF;
+  // Clear space at each end of a line (by the rung and by the digits), tighter in small gaps.
+  const gap = Math.min(3, Math.max(1.5, room * 0.25));
+  let lines = '';
+  if (room - 2 * gap >= LINE_MIN) {
+    const near = DIGIT_HALF + gap;
+    const line = (y1: number, y2: number) =>
+      `<line class="step-line" x1="${STEP_X}" x2="${STEP_X}" y1="${r(y1)}" y2="${r(y2)}"/>`;
+    lines = line(top + gap, mid - near) + line(mid + near, bottom - gap);
   }
-  return `<g class="step" aria-hidden="true">${arrows}<text x="${STEP_X}" y="${r(mid + 4)}" text-anchor="middle">${moria}</text></g>`;
+  return `<g class="step" aria-hidden="true">${lines}<text x="${STEP_X}" y="${r(mid + 4)}" text-anchor="middle">${moria}</text></g>`;
 }
 
 /** Move the ladder's voice dot to a pitch given in cents above Ni (null hides it). */
