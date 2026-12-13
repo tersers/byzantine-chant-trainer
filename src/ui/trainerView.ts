@@ -53,7 +53,8 @@ export function renderTrainer(app: App): void {
         <div class="actions">
           <button id="play">▶ Play note</button>
           <button id="drone" aria-pressed="${s.drone}">Ison drone: ${s.drone ? 'on' : 'off'}</button>
-          <button id="skip" class="ghost">Skip note</button>
+          <button id="back" class="ghost" title="Previous note (←)" aria-keyshortcuts="ArrowLeft" disabled>◀ Back</button>
+          <button id="skip" class="ghost" title="Skip note (→)" aria-keyshortcuts="ArrowRight">Skip note</button>
         </div>
         <p class="small muted">Use headphones for the drone so the microphone only hears you.</p>
       </div>
@@ -75,6 +76,7 @@ export function renderTrainer(app: App): void {
   const meter = new Meter(root);
   const ladder = $<SVGSVGElement>(root, '.ladder');
   let simTarget = trainer.targetHz(0);
+  const backBtn = $<HTMLButtonElement>(root, '#back');
 
   const showStep = (i: number) => {
     const step = steps[i];
@@ -87,6 +89,7 @@ export function renderTrainer(app: App): void {
     $(root, '#progress').textContent = `Note ${i + 1} of ${steps.length}`;
     highlightRung(ladder, step.degree);
     simTarget = trainer.targetHz(i);
+    backBtn.disabled = i === 0;
   };
   showStep(0);
 
@@ -115,14 +118,32 @@ export function renderTrainer(app: App): void {
     root.querySelector('.train')!.classList.toggle('hide-names', !on);
     (e.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(on));
   });
-  $(root, '#skip').addEventListener('click', () => {
+  const skip = () => {
     const i = trainer.currentIndex;
     trainer.skip(performance.now());
     strip.mark(i, 'skipped');
     tracker.resetSmoothing();
     if (trainer.finished) finish();
     else showStep(trainer.currentIndex);
-  });
+  };
+  const back = () => {
+    if (!trainer.back(performance.now())) return;
+    strip.unmark(trainer.currentIndex);
+    tracker.resetSmoothing();
+    showStep(trainer.currentIndex);
+  };
+  $(root, '#skip').addEventListener('click', skip);
+  backBtn.addEventListener('click', back);
+  // ← goes back a note, → skips one. Ignored while typing or with a modifier held.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || done) return;
+    if ((e.target as HTMLElement | null)?.closest('input, select, textarea, [contenteditable]')) return;
+    if (e.key === 'ArrowLeft') back();
+    else if (e.key === 'ArrowRight') skip();
+    else return;
+    e.preventDefault();
+  };
+  document.addEventListener('keydown', onKey);
   $(root, '#change-ni').addEventListener('click', () => app.go({ name: 'calibrate' }));
   $(root, '#settings').addEventListener('click', () => app.go({ name: 'welcome' }));
   $(root, '#end').addEventListener('click', () => finish());
@@ -168,6 +189,7 @@ export function renderTrainer(app: App): void {
     unsubscribe();
     clearTimeout(playbackTimer);
     document.removeEventListener('visibilitychange', onVisibility);
+    document.removeEventListener('keydown', onKey);
     ref.stopDrone();
     tracker.resume();
     app.simVoice?.setMuted(true);
