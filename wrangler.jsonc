@@ -2,7 +2,8 @@
 // (Cloudflare's successor to Pages). dist/ holds the app in a byzantine-chant/ folder, so request
 // paths map straight onto files; /byzantine-chant redirects to /byzantine-chant/ automatically.
 // The rest of tasos.ca is a separate Pages project and is not affected by these routes.
-// Deploy: `pnpm build && npx wrangler deploy` (GitHub Actions does this on every push to main).
+// Deploy: `pnpm build && npx wrangler deploy` (Cloudflare's Git integration does this on every push
+// to main).
 {
   "name": "byzantine-chant",
   "compatibility_date": "2026-12-01",

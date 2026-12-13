@@ -34,9 +34,9 @@ The live site is **https://tasos.ca/byzantine-chant/**, served by Cloudflare.
 - `wrangler.jsonc` defines a Cloudflare Worker, `byzantine-chant`, that serves `dist/` as static assets
   on the routes `tasos.ca/byzantine-chant` and `tasos.ca/byzantine-chant/*`. This is Cloudflare's
   successor to Pages. The rest of tasos.ca is a separate project and isn't affected.
-- Pushing to `main` runs `.github/workflows/deploy.yml`, which tests, builds and runs `wrangler deploy`.
-  It needs the repository secrets `CLOUDFLARE_API_TOKEN` (from the "Edit Cloudflare Workers" token
-  template) and `CLOUDFLARE_ACCOUNT_ID`.
+- Cloudflare's Git integration (Workers Builds) is connected to this repository and deploys every push to
+  `main`: build command `pnpm build`, deploy command `npx wrangler deploy`. The Worker's name in
+  Cloudflare must stay `byzantine-chant` to match `wrangler.jsonc`.
 - To deploy by hand: `pnpm build && npx wrangler deploy`.
 
 Headphones are recommended if you use the Ison drone. Browser echo cancellation is switched off
