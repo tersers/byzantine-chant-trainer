@@ -9,6 +9,11 @@ export interface PitchFrame {
   clarity: number;
   /** Root-mean-square level of the input, 0–1. */
   rms: number;
+  /**
+   * True when the input has been digital silence (every sample exactly 0) for a while. A real
+   * microphone always has some noise, so this means no audio is reaching the page at all.
+   */
+  silent: boolean;
 }
 
 export type MicErrorKind = 'denied' | 'no-device' | 'busy' | 'unsupported' | 'insecure' | 'other';
@@ -30,6 +35,14 @@ const MAX_HZ = 1100;
 const ANALYSIS_INTERVAL_MS = 33;
 /** Median smoothing window over recent voiced readings. */
 const SMOOTHING_MS = 150;
+/** Digital silence this long counts as a dead input, and triggers a reopen of the microphone. */
+const DEAD_INPUT_MS = 2000;
+/** How often a dead input is reopened before the tracker gives up and just reports it. */
+const MAX_REOPENS = 3;
+/** An AudioContext whose clock hasn't moved for this long, while "running", is stuck (iOS). */
+const STUCK_CLOCK_MS = 1000;
+/** How long to wait for `AudioContext.resume()`, which on iOS can stay pending forever. */
+const RESUME_TIMEOUT_MS = 1500;
 
 /**
  * Analysis buffer length: 2048 samples is ~43 ms at 48 kHz, enough periods to resolve
@@ -54,6 +67,19 @@ export class PitchTracker {
   private lastAnalysis = 0;
   private recent: { t: number; hz: number }[] = [];
   private listeners = new Set<(f: PitchFrame) => void>();
+  /** Most recent analysis, for the `?debug=1` panel. */
+  lastFrame: PitchFrame | null = null;
+  /** Start of the current run of digital silence (ms), or null while there is signal. */
+  private zeroSince: number | null = null;
+  /** Like `zeroSince`, but not restarted by a reopen: how long the page has been deaf. */
+  private silentSince: number | null = null;
+  private clock = { time: -1, at: 0 };
+  private reopening = false;
+  /** Reopens since the input last carried signal. */
+  private reopenTries = 0;
+  private stopped = false;
+  /** Counters shown in the `?debug=1` panel. */
+  readonly stats = { reopens: 0, clockRestarts: 0, lastReopenError: '' };
   /** Simulated voice oscillator (only when created with `simulate`). */
   simVoice: SimulatedVoice | null = null;
 
@@ -66,17 +92,26 @@ export class PitchTracker {
     this.detector.minVolumeAbsolute = MIN_RMS / 2;
   }
 
-  /** Must be called from a user gesture so the AudioContext may start (Safari/iOS). */
+  /**
+   * Must be called from a user gesture so the AudioContext may start (Safari/iOS).
+   *
+   * The microphone is opened before waiting on the context: on iOS, `resume()` can stay pending
+   * until capture starts (or forever), and opening the microphone switches the audio session to
+   * play-and-record, which can suspend or interrupt a context that was already running. So the
+   * context is resumed again once the microphone is live, with a time limit.
+   */
   static async create(ctx: AudioContext, simulate = false): Promise<PitchTracker> {
     const tracker = new PitchTracker(ctx);
-    if (ctx.state === 'suspended') await ctx.resume();
+    void resumeContext(ctx);
     if (simulate) {
       tracker.simVoice = new SimulatedVoice(ctx);
       tracker.simVoice.output.connect(tracker.analyser);
       tracker.source = tracker.simVoice.output;
     } else {
       await tracker.openMic();
+      document.addEventListener('visibilitychange', tracker.onVisibility);
     }
+    await resumeContext(ctx, RESUME_TIMEOUT_MS);
     return tracker;
   }
 
@@ -108,6 +143,107 @@ export class PitchTracker {
     const src = this.ctx.createMediaStreamSource(this.stream);
     src.connect(this.analyser);
     this.source = src;
+    // iOS ends the track when Safari is backgrounded for a while or a phone call takes the mic.
+    this.stream.getAudioTracks()[0]?.addEventListener('ended', () => {
+      if (!document.hidden) void this.reopenMic();
+    });
+  }
+
+  /** Close the current microphone stream and open a fresh one (iOS recovery). */
+  private async reopenMic(): Promise<void> {
+    if (this.reopening || this.stopped || this.simVoice) return;
+    this.reopening = true;
+    this.stats.reopens++;
+    try {
+      this.source?.disconnect();
+      this.stream?.getTracks().forEach((t) => t.stop());
+      this.source = null;
+      this.stream = null;
+      await this.openMic();
+      // stop() may have run while the new stream was opening.
+      if (this.stopped) (this.stream as MediaStream | null)?.getTracks().forEach((t) => t.stop());
+      await resumeContext(this.ctx, RESUME_TIMEOUT_MS);
+    } catch (e) {
+      this.stats.lastReopenError = (e as Error)?.message ?? String(e);
+    } finally {
+      this.reopening = false;
+    }
+  }
+
+  private onVisibility = (): void => {
+    if (document.hidden || this.stopped) return;
+    void resumeContext(this.ctx);
+    const track = this.stream?.getAudioTracks()[0];
+    if (!track || track.readyState === 'ended') void this.reopenMic();
+  };
+
+  /**
+   * Watch for the ways iOS Safari leaves a page deaf without telling it: a context that says
+   * "running" while its clock is frozen (after Safari loses focus), a context left suspended or
+   * "interrupted" by an audio-session change, and a live track that delivers only zeros.
+   */
+  private checkHealth(now: number, digitalSilence: boolean): void {
+    if (this.simVoice || document.hidden || this.reopening) return;
+    const state = this.ctx.state as string;
+    if (state !== 'running') {
+      void resumeContext(this.ctx);
+      this.clock = { time: -1, at: now };
+    } else if (this.ctx.currentTime !== this.clock.time) {
+      this.clock = { time: this.ctx.currentTime, at: now };
+    } else if (now - this.clock.at > STUCK_CLOCK_MS) {
+      this.clock.at = now;
+      this.stats.clockRestarts++;
+      void this.ctx
+        .suspend()
+        .then(() => this.ctx.resume())
+        .catch(() => {});
+    }
+    if (!digitalSilence) {
+      this.zeroSince = null;
+      this.silentSince = null;
+      this.reopenTries = 0;
+      return;
+    }
+    this.zeroSince ??= now;
+    this.silentSince ??= now;
+    if (now - this.zeroSince > DEAD_INPUT_MS && state === 'running' && this.reopenTries < MAX_REOPENS) {
+      this.zeroSince = now;
+      this.reopenTries++;
+      void this.reopenMic();
+    }
+  }
+
+  /** What the `?debug=1` panel shows. */
+  diagnostics(): [string, string][] {
+    const track = this.stream?.getAudioTracks()[0];
+    const settings = (track?.getSettings?.() ?? {}) as MediaTrackSettings & { latency?: number };
+    const f = this.lastFrame;
+    const session = (navigator as { audioSession?: { type?: string } }).audioSession;
+    const rows: [string, string][] = [
+      ['context', `${this.ctx.state} · ${this.ctx.sampleRate} Hz · t=${this.ctx.currentTime.toFixed(1)} s`],
+      ['audio session', session?.type ?? 'n/a'],
+      ['input', this.simVoice ? 'simulated voice' : track ? `${track.label || '(no label)'}` : 'none'],
+      ['track', track ? `${track.readyState}${track.muted ? ' · muted' : ''}${track.enabled ? '' : ' · disabled'}` : '–'],
+      [
+        'track settings',
+        track
+          ? [
+              settings.sampleRate && `${settings.sampleRate} Hz`,
+              settings.channelCount && `${settings.channelCount} ch`,
+              `ec ${settings.echoCancellation}`,
+              `ns ${settings.noiseSuppression}`,
+              `agc ${settings.autoGainControl}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : '–',
+      ],
+      ['level', f ? (f.rms > 0 ? `${(20 * Math.log10(f.rms)).toFixed(1)} dBFS` : 'digital silence') : '–'],
+      ['pitch', f ? `${f.hz ? f.hz.toFixed(1) + ' Hz' : '–'} · clarity ${f.clarity.toFixed(2)}` : '–'],
+      ['recoveries', `mic reopened ${this.stats.reopens} · clock restarted ${this.stats.clockRestarts}`],
+    ];
+    if (this.stats.lastReopenError) rows.push(['reopen error', this.stats.lastReopenError]);
+    return rows;
   }
 
   onFrame(fn: (f: PitchFrame) => void): () => void {
@@ -131,6 +267,7 @@ export class PitchTracker {
     let sum = 0;
     for (let i = 0; i < this.buffer.length; i++) sum += this.buffer[i] * this.buffer[i];
     const rms = Math.sqrt(sum / this.buffer.length);
+    this.checkHealth(now, sum === 0);
     const [pitch, clarity] = this.detector.findPitch(this.buffer, this.ctx.sampleRate);
     const t = performance.now();
     let hz: number | null = null;
@@ -142,7 +279,9 @@ export class PitchTracker {
     } else {
       this.recent = [];
     }
-    const frame: PitchFrame = { t, hz, clarity, rms };
+    const silent = this.silentSince !== null && now - this.silentSince > DEAD_INPUT_MS;
+    const frame: PitchFrame = { t, hz, clarity, rms, silent };
+    this.lastFrame = frame;
     this.listeners.forEach((fn) => fn(frame));
   };
 
@@ -157,12 +296,41 @@ export class PitchTracker {
   }
 
   stop(): void {
+    this.stopped = true;
+    document.removeEventListener('visibilitychange', this.onVisibility);
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.listeners.clear();
     this.source?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.simVoice?.stop();
+  }
+}
+
+/**
+ * Ask a context to run, and wait at most `timeoutMs` for it. iOS Safari can leave `resume()`
+ * pending indefinitely, so callers must never block on it without a limit. Also handles
+ * WebKit's non-standard "interrupted" state, which `resume()` clears.
+ */
+export async function resumeContext(ctx: BaseAudioContext, timeoutMs = 0): Promise<void> {
+  const state = ctx.state as string;
+  if (state === 'running' || state === 'closed' || !(ctx instanceof AudioContext)) return;
+  const resumed = ctx.resume().catch(() => {});
+  if (timeoutMs > 0) await Promise.race([resumed, new Promise((r) => setTimeout(r, timeoutMs))]);
+}
+
+/**
+ * Tell Safari (17 and later) that this page plays and records audio, before the AudioContext
+ * exists. Otherwise iOS starts the page in a playback session and switches to play-and-record
+ * when the microphone opens, which can interrupt or silence a context that is already running.
+ */
+export function preferPlayAndRecord(): void {
+  const session = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (!session || session.type === 'play-and-record') return;
+  try {
+    session.type = 'play-and-record';
+  } catch {
+    // Read-only or unsupported value: nothing to do.
   }
 }
 

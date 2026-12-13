@@ -1,5 +1,6 @@
 import { ReferenceAudio } from './audio';
-import { PitchTracker, type SimulatedVoice } from './pitch';
+import { PitchTracker, preferPlayAndRecord, resumeContext, type SimulatedVoice } from './pitch';
+import { showMicDebug } from './ui/micDebug';
 import { loadNi, loadSettings, saveNi, saveSettings, type Settings } from './settings';
 import type { Trainer } from './trainer';
 
@@ -30,6 +31,7 @@ export class App {
   ) {
     this.simulate = simAllowed && params.get('sim') === '1';
     this.seed = params.has('seed') ? Number(params.get('seed')) : null;
+    if (params.get('debug') === '1') showMicDebug(this);
   }
 
   register(name: Screen['name'], render: (app: App, screen: Screen) => void): void {
@@ -63,9 +65,18 @@ export class App {
 
   /** Create the AudioContext synchronously inside a user gesture (Safari/iOS), then open the input. */
   audioContext(): AudioContext {
-    this.ctx ??= new AudioContext();
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (!this.ctx) {
+      preferPlayAndRecord();
+      this.ctx = new AudioContext();
+      keepRunning(this.ctx);
+    }
+    void resumeContext(this.ctx);
     this.ref ??= new ReferenceAudio(this.ctx);
+    return this.ctx;
+  }
+
+  /** The AudioContext, if one has been created (for the `?debug=1` panel). */
+  get context(): AudioContext | null {
     return this.ctx;
   }
 
@@ -89,5 +100,21 @@ export class App {
       setMuted: (m: boolean) => voice()?.setMuted(m),
       state: () => voice()?.state,
     };
+  }
+}
+
+/**
+ * iOS Safari suspends or "interrupts" the AudioContext on its own: when the microphone opens,
+ * when another app takes audio, when Safari loses focus. Resume it whenever that happens while
+ * the page is visible, and on every tap, since a tap always lets a context start.
+ */
+function keepRunning(ctx: AudioContext): void {
+  const kick = () => {
+    if (!document.hidden) void resumeContext(ctx);
+  };
+  ctx.addEventListener('statechange', kick);
+  document.addEventListener('visibilitychange', kick);
+  for (const type of ['pointerdown', 'touchend', 'keydown']) {
+    document.addEventListener(type, kick, { capture: true, passive: true });
   }
 }

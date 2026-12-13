@@ -58,7 +58,11 @@ export function renderCalibrate(app: App): void {
           noteEl.textContent = pianoNoteLabel(s.currentHz).note;
           statusEl.textContent = s.steady ? 'Good, keep holding…' : 'Hold the note steady…';
         } else {
-          statusEl.textContent = f.rms > 0.015 ? 'I can hear sound but not a clear note. Sing a steady vowel.' : 'Start singing when you are ready.';
+          statusEl.textContent = f.silent
+            ? 'No sound is reaching the trainer from your microphone. Check that no other app (a call, a recorder) is using it, then tap Back and Start again.'
+            : f.rms > 0.015
+              ? 'I can hear sound but not a clear note. Sing a steady vowel.'
+              : 'Start singing when you are ready.';
         }
       } else {
         unsubscribe?.();
