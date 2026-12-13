@@ -103,7 +103,7 @@ export function renderCalibrate(app: App): void {
   app.root.querySelector('#back')!.addEventListener('click', () => app.go({ name: 'welcome' }));
   app.root.querySelector('#last')?.addEventListener('click', () => accept(previousNi!));
   const manual = $<HTMLSelectElement>(app.root, '#manual-note');
-  $(app.root, '#manual-hear').addEventListener('click', () => app.ref?.playTone(noteHz(Number(manual.value)), 0, 1.5));
+  $(app.root, '#manual-hear').addEventListener('click', () => app.ref?.playTone(noteHz(Number(manual.value)), 1.5));
   $(app.root, '#manual-use').addEventListener('click', () => accept(noteHz(Number(manual.value))));
   if (app.simulate) bindSimCalibrate(app);
 
