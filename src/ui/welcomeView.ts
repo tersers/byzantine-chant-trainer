@@ -51,7 +51,8 @@ export function renderWelcome(app: App): void {
 
     ${settingsPanelHtml(app.settings)}
 
-    <p class="small centre credit">Reference notes and the ison drone are sung by
+    <p class="small centre credit">Reference notes and the ison drone are sung by Celeste Lingas,
+    recorded one note at a time. The synth choir voice is
     <a href="https://akashic-trance-machines.github.io/Ison/" target="_blank" rel="noopener">Ison</a>,
     a drone choir by Akashic Trance Machines.</p>
   </main>`;

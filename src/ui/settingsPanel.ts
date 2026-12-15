@@ -1,5 +1,5 @@
 import type { App } from '../app';
-import { FEEDBACK_STYLES, LENGTHS, MODES, RANGES, TOLERANCES, type Settings } from '../settings';
+import { FEEDBACK_STYLES, LENGTHS, MODES, RANGES, TOLERANCES, VOICES, type Settings } from '../settings';
 
 export function settingsPanelHtml(s: Settings, open = false): string {
   const opt = (value: string | number, label: string, current: string | number) =>
@@ -21,6 +21,9 @@ export function settingsPanelHtml(s: Settings, open = false): string {
       </label>
       <label>Pitch feedback
         <select name="feedback">${Object.entries(FEEDBACK_STYLES).map(([k, l]) => opt(k, l, s.feedback)).join('')}</select>
+      </label>
+      <label>Reference voice
+        <select name="voice">${Object.entries(VOICES).map(([k, l]) => opt(k, l, s.voice)).join('')}</select>
       </label>
       <label class="check"><input type="checkbox" name="showNoteNames" ${s.showNoteNames ? 'checked' : ''}/> Show note names under the neumes</label>
       <label class="check"><input type="checkbox" name="drone" ${s.drone ? 'checked' : ''}/> Ison drone on Ni (headphones recommended)</label>

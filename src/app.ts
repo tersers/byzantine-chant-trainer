@@ -56,6 +56,7 @@ export class App {
   updateSettings(patch: Partial<Settings>): void {
     this.settings = { ...this.settings, ...patch };
     saveSettings(this.settings);
+    if (patch.voice) this.ref?.setVoice(patch.voice, this.niHz);
   }
 
   setNi(hz: number): void {
@@ -71,7 +72,7 @@ export class App {
       keepRunning(this.ctx);
     }
     void resumeContext(this.ctx);
-    this.ref ??= new ReferenceAudio(this.ctx);
+    this.ref ??= new ReferenceAudio(this.ctx, this.settings.voice);
     return this.ctx;
   }
 
