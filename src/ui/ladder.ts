@@ -13,7 +13,15 @@ const PAD = 16;
  * In Western tuning the steps are labelled "tone" and "semitone", and a short dashed mark
  * shows where each moved note (Vou and Zo) sits in Byzantine tuning.
  */
-export function ladderSvg(opts: { min: number; max: number; target?: number; height?: number; system?: ScaleSystem }): string {
+export function ladderSvg(opts: {
+  min: number;
+  max: number;
+  target?: number;
+  height?: number;
+  system?: ScaleSystem;
+  /** In Western tuning, label each step with the Byzantine size it was rounded from ("10 → tone"). */
+  rounding?: boolean;
+}): string {
   const { min, max, target } = opts;
   const system = opts.system ?? DIATONIC_72;
   const western = system.id === WESTERN_DIATONIC.id;
@@ -39,7 +47,10 @@ export function ladderSvg(opts: { min: number; max: number; target?: number; hei
     </g>`;
     if (d > min) {
       const size = m - moria(d - 1);
-      out += stepMarker(western ? (size >= 12 ? 'tone' : 'semitone') : String(size), yy, y(moria(d - 1)));
+      const word = size >= 12 ? 'tone' : 'semitone';
+      const from = degreeToMoria(d, DIATONIC_72) - degreeToMoria(d - 1, DIATONIC_72);
+      const label = !western ? String(size) : opts.rounding ? `${from} → ${word}` : word;
+      out += stepMarker(label, yy, y(moria(d - 1)));
     }
   }
   const label = western

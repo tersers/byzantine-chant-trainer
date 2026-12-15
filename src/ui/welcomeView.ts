@@ -66,28 +66,35 @@ export function renderWelcome(app: App): void {
 }
 
 function aboutHtml(tuning: TuningId): string {
-  const text =
+  const using =
     tuning === 'western'
-      ? `<h2>The diatonic scale, Western tuning</h2>
-        <p><strong>Western tuning is on.</strong> Each step of the scale is rounded to the nearest piano step:
-        the steps of 12 and 10 moria become whole tones, and the steps of 8 become semitones.
-        So the scale from Ni is a major scale, like C D E F G A B C on a piano.</p>
-        <p>Only <strong>Vou</strong> and <strong>Zo</strong> change: each sits 2 moria higher than in Byzantine
-        tuning. The dashed marks on the scale show where they would be. Switch <em>Tuning</em> back to
-        Byzantine in the settings below to practise the true chant intervals.</p>`
-      : `<h2>The diatonic scale</h2>
+      ? `<p><strong>Western tuning is on</strong>, so the trainer uses the rounded scale. Switch <em>Tuning</em>
+        back to Byzantine in the settings below to practise the true chant intervals.</p>`
+      : `<p>The trainer uses the Byzantine scale. To practise the rounded scale instead, pick Western under
+        <em>Tuning</em> in the settings below.</p>`;
+  const figure = (id: TuningId, title: string, sub: string) => `<figure class="scale-fig${id === tuning ? ' in-use' : ''}">
+      <figcaption><strong>${title}</strong><span class="small">${sub}</span>${
+        id === tuning ? '<span class="in-use-tag">In use</span>' : ''
+      }</figcaption>
+      ${ladderSvg({ min: 0, max: 7, system: TUNINGS[id].system, rounding: id === 'western' })}
+    </figure>`;
+  return `<section class="about">
+      <div>
+        <h2>The diatonic scale</h2>
         <p>Byzantine chant doesn’t use the piano’s equal steps. The octave is divided into 72 <em>moria</em>
         (each about 17 cents), and the diatonic scale from Ni uses three sizes of step: a major tone of 12 moria,
         a minor tone of 10 and a small tone of 8.</p>
-        <p>So <strong>Vou</strong> and <strong>Zo</strong> sit noticeably lower than a piano’s E and B would above C.
-        The trainer checks you against these intervals, not equal temperament.
-        To practise with piano steps instead, pick Western tuning in the settings below.</p>`;
-  return `<section class="about">
-      <div>
-        ${text}
+        <p>In the West, it is common to round each step to the nearest tone or semitone, as on a piano.
+        The steps of 12 and 10 moria both become a whole tone, and the steps of 8 become a semitone.
+        That gives a major scale (like C D E F G A B C), where <strong>Vou</strong> and <strong>Zo</strong>
+        sit 2 moria higher than in Byzantine chant. The dashed marks show where they would be.</p>
+        ${using}
         <p class="small">Each neume is relative: it tells you how to move from the note you just sang.
         The <em>martyria</em> at the start of a line shows the starting note, Ni.</p>
       </div>
-      ${ladderSvg({ min: 0, max: 7, system: TUNINGS[tuning].system })}
+      <div class="scale-figs">
+        ${figure('byzantine', 'Byzantine', 'steps in moria')}
+        ${figure('western', 'Western', 'rounded to tones and semitones')}
+      </div>
     </section>`;
 }

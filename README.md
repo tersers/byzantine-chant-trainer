@@ -149,6 +149,8 @@ them flicker; "a bit" ends at the in-tune range plus the same again (and never l
 semitone: a major scale from Ni. Only Vou and Zo move (each 2 moria higher). Targets, reference notes,
 the in-tune check and the scale ladder all follow the choice; the ladder labels steps "tone" and
 "semitone" and marks with dashes where Vou and Zo sit in Byzantine tuning.
+The welcome page shows both scales side by side, with the Western one labelled by the step it was
+rounded from ("10 → tone"), and marks the one in use.
 
 ## Adding a neume
 
