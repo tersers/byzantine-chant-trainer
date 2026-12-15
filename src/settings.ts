@@ -6,6 +6,9 @@ export type RangeId = 'ni-di' | 'ni-ni' | 'low' | 'wide';
 /** How the trainer shows pitch: plain words ("A bit high") or the moving gauge. */
 export type FeedbackStyle = 'simple' | 'gauge';
 
+/** Who sings the reference notes and the ison: the recorded singer, or Ison's synthesised choir. */
+export type VoiceKind = 'recorded' | 'choir';
+
 export interface Settings {
   /** How far from the target still counts as in tune, either side, in moria. */
   toleranceMoria: number;
@@ -15,6 +18,7 @@ export interface Settings {
   showNoteNames: boolean;
   drone: boolean;
   feedback: FeedbackStyle;
+  voice: VoiceKind;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showNoteNames: true,
   drone: false,
   feedback: 'simple',
+  voice: 'recorded',
 };
 
 export const RANGES: Record<RangeId, { label: string; min: number; max: number }> = {
@@ -42,6 +47,11 @@ export const MODES: Record<ExerciseMode, string> = {
 export const FEEDBACK_STYLES: Record<FeedbackStyle, string> = {
   simple: 'Simple words',
   gauge: 'Gauge',
+};
+
+export const VOICES: Record<VoiceKind, string> = {
+  recorded: 'Recorded singer',
+  choir: 'Synth choir (Ison)',
 };
 
 export const LENGTHS = [8, 12, 16] as const;
@@ -102,6 +112,7 @@ export function loadSettings(): Settings {
     showNoteNames: typeof parsed.showNoteNames === 'boolean' ? parsed.showNoteNames : d.showNoteNames,
     drone: typeof parsed.drone === 'boolean' ? parsed.drone : d.drone,
     feedback: parsed.feedback && parsed.feedback in FEEDBACK_STYLES ? parsed.feedback : d.feedback,
+    voice: parsed.voice && parsed.voice in VOICES ? parsed.voice : d.voice,
   };
 }
 
