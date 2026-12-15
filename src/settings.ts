@@ -1,5 +1,5 @@
 import type { ExerciseMode } from './exercise';
-import { centsPerMorion } from './scale';
+import { centsPerMorion, DIATONIC_72, WESTERN_DIATONIC, type ScaleSystem } from './scale';
 
 export type RangeId = 'ni-di' | 'ni-ni' | 'low' | 'wide';
 
@@ -8,6 +8,12 @@ export type FeedbackStyle = 'simple' | 'gauge';
 
 /** Who sings the reference notes and the ison: the recorded singer, or Ison's synthesised choir. */
 export type VoiceKind = 'recorded' | 'choir';
+
+/**
+ * Which tuning the targets, reference notes and ladder use: the Byzantine 72-moria scale, or
+ * each step rounded to the nearest piano tone or semitone (a major scale from Ni).
+ */
+export type TuningId = 'byzantine' | 'western';
 
 export interface Settings {
   /** How far from the target still counts as in tune, either side, in moria. */
@@ -19,6 +25,7 @@ export interface Settings {
   drone: boolean;
   feedback: FeedbackStyle;
   voice: VoiceKind;
+  tuning: TuningId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   drone: false,
   feedback: 'simple',
   voice: 'recorded',
+  tuning: 'byzantine',
 };
 
 export const RANGES: Record<RangeId, { label: string; min: number; max: number }> = {
@@ -53,6 +61,15 @@ export const VOICES: Record<VoiceKind, string> = {
   recorded: 'Recorded singer',
   choir: 'Synth choir (Ison)',
 };
+
+export const TUNINGS: Record<TuningId, { label: string; system: ScaleSystem }> = {
+  byzantine: { label: 'Byzantine (72 moria)', system: DIATONIC_72 },
+  western: { label: 'Western (tones and semitones)', system: WESTERN_DIATONIC },
+};
+
+export function tuningSystem(s: Pick<Settings, 'tuning'>): ScaleSystem {
+  return TUNINGS[s.tuning].system;
+}
 
 export const LENGTHS = [8, 12, 16] as const;
 
@@ -113,6 +130,7 @@ export function loadSettings(): Settings {
     drone: typeof parsed.drone === 'boolean' ? parsed.drone : d.drone,
     feedback: parsed.feedback && parsed.feedback in FEEDBACK_STYLES ? parsed.feedback : d.feedback,
     voice: parsed.voice && parsed.voice in VOICES ? parsed.voice : d.voice,
+    tuning: parsed.tuning && parsed.tuning in TUNINGS ? parsed.tuning : d.tuning,
   };
 }
 

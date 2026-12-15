@@ -1,5 +1,5 @@
 import { BAND_WORDS, BANDS, Smoother, StableBand, type Band } from '../feedback';
-import { centsPerMorion, degreeName, nearestDegree } from '../scale';
+import { centsPerMorion, DIATONIC_72, degreeName, nearestDegree, type ScaleSystem } from '../scale';
 import type { FeedbackStyle } from '../settings';
 import type { TrainerFrame } from '../trainer';
 import { signed } from './dom';
@@ -57,6 +57,7 @@ export class Meter {
     root: HTMLElement,
     tolerance: number,
     public style: FeedbackStyle,
+    private readonly system: ScaleSystem = DIATONIC_72,
   ) {
     this.needle = root.querySelector('.needle')!;
     this.overflow = root.querySelector('.needle .overflow')!;
@@ -113,7 +114,7 @@ export class Meter {
     const parts: string[] = [];
     if (this.style === 'gauge' && eased !== null) parts.push(`${signed(eased / centsPerMorion())} moria (${signed(eased, 0)}¢)`);
     if (ctx.hz && (band === 'too-high' || band === 'too-low') && Math.abs(c) > 60) {
-      const near = nearestDegree(ctx.niHz, ctx.hz);
+      const near = nearestDegree(ctx.niHz, ctx.hz, this.system);
       if (near !== ctx.targetDegree) parts.push(`you are near ${degreeName(near)}`);
     }
     const text = parts.join(' · ');

@@ -1,7 +1,7 @@
 import type { App } from '../app';
 import { NiCalibrator, niRangeTip } from '../calibrate';
 import { frequencyForDegree, pianoNoteLabel } from '../scale';
-import { RANGES } from '../settings';
+import { RANGES, tuningSystem } from '../settings';
 import { $, esc, fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 
 /** Equal-tempered notes offered for choosing Ni by ear when the microphone capture struggles. */
@@ -93,7 +93,7 @@ export function renderCalibrate(app: App): void {
     const range = RANGES[app.settings.range];
     const tip = niRangeTip(hz);
     app.root.querySelector('#cal-tip')!.innerHTML = tip
-      ? `<p class="tip">${esc(tip)} This exercise runs from ${fmtHz(frequencyForDegree(hz, range.min))} to ${fmtHz(frequencyForDegree(hz, range.max))}.</p>`
+      ? `<p class="tip">${esc(tip)} This exercise runs from ${fmtHz(frequencyForDegree(hz, range.min, tuningSystem(app.settings)))} to ${fmtHz(frequencyForDegree(hz, range.max, tuningSystem(app.settings)))}.</p>`
       : '';
     const actions = $(app.root, '#cal-actions');
     actions.innerHTML = `

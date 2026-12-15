@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Trainer } from '../src/trainer';
 import { ISON, OLIGON, APOSTROPHOS } from '../src/neumes';
-import { frequencyForDegree } from '../src/scale';
+import { WESTERN_DIATONIC, frequencyForDegree } from '../src/scale';
 import type { ExerciseStep } from '../src/exercise';
 
 const NI = 130;
@@ -205,5 +205,13 @@ describe('Trainer back', () => {
     // Hold is 800 ms, so a clean lock right after resuming takes about that long.
     expect(tr.results[0].timeToLockMs).toBeGreaterThan(700);
     expect(tr.results[0].timeToLockMs).toBeLessThan(1500);
+  });
+});
+
+describe('Trainer in Western tuning', () => {
+  it('targets the equal-tempered note and scores against it', () => {
+    const tr = new Trainer(steps, NI, { toleranceCents: 25, system: WESTERN_DIATONIC });
+    expect(tr.targetHz(2)).toBeCloseTo(NI * Math.pow(2, 400 / 1200));
+    expect(tr.targetHz(1)).toBeCloseTo(at(1));
   });
 });

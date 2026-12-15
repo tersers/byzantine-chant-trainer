@@ -4,6 +4,7 @@ import { fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 import { showError } from './errors';
 import { ladderSvg } from './ladder';
 import { bindSettingsPanel, settingsPanelHtml } from './settingsPanel';
+import { TUNINGS, type TuningId } from '../settings';
 
 export function renderWelcome(app: App): void {
   const ni = app.niHz;
@@ -35,19 +36,7 @@ export function renderWelcome(app: App): void {
     ${isIOS() ? `<p class="tip">🎧 ${IOS_HEADPHONES_TIP}</p>` : ''}
     <div id="error" role="alert"></div>
 
-    <section class="about">
-      <div>
-        <h2>The diatonic scale</h2>
-        <p>Byzantine chant doesn’t use the piano’s equal steps. The octave is divided into 72 <em>moria</em>
-        (each about 17 cents), and the diatonic scale from Ni uses three sizes of step: a major tone of 12 moria,
-        a minor tone of 10 and a small tone of 8.</p>
-        <p>So <strong>Vou</strong> and <strong>Zo</strong> sit noticeably lower than a piano’s E and B would above C.
-        The trainer checks you against these intervals, not equal temperament.</p>
-        <p class="small">Each neume is relative: it tells you how to move from the note you just sang.
-        The <em>martyria</em> at the start of a line shows the starting note, Ni.</p>
-      </div>
-      ${ladderSvg({ min: 0, max: 7 })}
-    </section>
+    ${aboutHtml(app.settings.tuning)}
 
     ${settingsPanelHtml(app.settings)}
 
@@ -57,6 +46,10 @@ export function renderWelcome(app: App): void {
     a drone choir by Akashic Trance Machines.</p>
   </main>`;
   bindSettingsPanel(app, app.root);
+  // Redraw the scale and its explanation when the tuning changes.
+  app.root.querySelector('.settings [name="tuning"]')?.addEventListener('change', () => {
+    app.root.querySelector('.about')!.outerHTML = aboutHtml(app.settings.tuning);
+  });
 
   const begin = async (next: 'calibrate' | 'train') => {
     app.audioContext(); // unlock audio inside the click
@@ -70,4 +63,31 @@ export function renderWelcome(app: App): void {
   };
   app.root.querySelector('#start')!.addEventListener('click', () => void begin('calibrate'));
   app.root.querySelector('#reuse')?.addEventListener('click', () => void begin('train'));
+}
+
+function aboutHtml(tuning: TuningId): string {
+  const text =
+    tuning === 'western'
+      ? `<h2>The diatonic scale, Western tuning</h2>
+        <p><strong>Western tuning is on.</strong> Each step of the scale is rounded to the nearest piano step:
+        the steps of 12 and 10 moria become whole tones, and the steps of 8 become semitones.
+        So the scale from Ni is a major scale, like C D E F G A B C on a piano.</p>
+        <p>Only <strong>Vou</strong> and <strong>Zo</strong> change: each sits 2 moria higher than in Byzantine
+        tuning. The dashed marks on the scale show where they would be. Switch <em>Tuning</em> back to
+        Byzantine in the settings below to practise the true chant intervals.</p>`
+      : `<h2>The diatonic scale</h2>
+        <p>Byzantine chant doesn’t use the piano’s equal steps. The octave is divided into 72 <em>moria</em>
+        (each about 17 cents), and the diatonic scale from Ni uses three sizes of step: a major tone of 12 moria,
+        a minor tone of 10 and a small tone of 8.</p>
+        <p>So <strong>Vou</strong> and <strong>Zo</strong> sit noticeably lower than a piano’s E and B would above C.
+        The trainer checks you against these intervals, not equal temperament.
+        To practise with piano steps instead, pick Western tuning in the settings below.</p>`;
+  return `<section class="about">
+      <div>
+        ${text}
+        <p class="small">Each neume is relative: it tells you how to move from the note you just sang.
+        The <em>martyria</em> at the start of a line shows the starting note, Ni.</p>
+      </div>
+      ${ladderSvg({ min: 0, max: 7, system: TUNINGS[tuning].system })}
+    </section>`;
 }

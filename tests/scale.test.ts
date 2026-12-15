@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DIATONIC_68,
   DIATONIC_72,
+  WESTERN_DIATONIC,
+  roundToSemitones,
   centsOffset,
   centsToMoria,
   nearestDegree,
@@ -68,5 +70,35 @@ describe('helpers', () => {
     expect(pianoNoteLabel(95.6)).toEqual({ note: 'Near piano G2', offset: '43 cents below' });
     expect(pianoNoteLabel(440)).toEqual({ note: 'Piano A4', offset: '' });
     expect(pianoNoteLabel(441).offset).toBe('4 cents above');
+  });
+});
+
+describe('Western tuning (steps rounded to piano tones and semitones)', () => {
+  it('turns 12 and 10 into a whole tone and 8 into a semitone: T T S T T T S', () => {
+    expect(WESTERN_DIATONIC.steps).toEqual([12, 12, 6, 12, 12, 12, 6]);
+    expect(WESTERN_DIATONIC.octaveMoria).toBe(72);
+  });
+  it('is a major scale from Ni in equal temperament', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((d) => Math.round(degreeToCents(d, WESTERN_DIATONIC) * 1e6) / 1e6)).toEqual([
+      0, 200, 400, 500, 700, 900, 1100, 1200,
+    ]);
+  });
+  it('moves only Vou and Zo, each up 2 moria', () => {
+    const moved = [0, 1, 2, 3, 4, 5, 6, 7].filter((d) => degreeToMoria(d, WESTERN_DIATONIC) !== degreeToMoria(d));
+    expect(moved).toEqual([2, 6]);
+    expect(degreeToMoria(2, WESTERN_DIATONIC) - degreeToMoria(2)).toBe(2);
+    expect(degreeToMoria(6, WESTERN_DIATONIC) - degreeToMoria(6)).toBe(2);
+  });
+  it('handles notes below Ni', () => {
+    expect(degreeToCents(-1, WESTERN_DIATONIC)).toBeCloseTo(-100);
+    expect(degreeToCents(-3, WESTERN_DIATONIC)).toBeCloseTo(-500);
+  });
+  it('finds the nearest Western degree', () => {
+    expect(nearestDegree(100, frequencyForDegree(100, 2, WESTERN_DIATONIC), WESTERN_DIATONIC)).toBe(2);
+  });
+  it('rounds any 72-moria scale to multiples of 6 moria', () => {
+    expect(roundToSemitones({ id: 'x', name: 'x', octaveMoria: 72, steps: [14, 4, 9, 2, 15, 3, 25] }).steps).toEqual([
+      12, 6, 12, 6, 18, 6, 24,
+    ]);
   });
 });

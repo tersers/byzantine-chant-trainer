@@ -33,6 +33,26 @@ export const DIATONIC_68: ScaleSystem = {
   steps: [12, 9, 7, 12, 12, 9, 7],
 };
 
+/** Moria in one piano semitone (an equal-tempered half step) in a 72-moria octave: 72 / 12. */
+export const SEMITONE_MORIA = 6;
+
+/**
+ * "Western" version of a 72-moria scale: every step rounded to the nearest piano tone (12 moria)
+ * or semitone (6 moria). The diatonic 12-10-8 steps become tone, tone, semitone, so the scale
+ * from Ni is a major scale (C D E F G A B C). Only Vou and Zo move: each goes up 2 moria.
+ */
+export function roundToSemitones(system: ScaleSystem): ScaleSystem {
+  const semi = system.octaveMoria / 12;
+  return {
+    id: `${system.id}-western`,
+    name: 'Western (tones and semitones)',
+    octaveMoria: system.octaveMoria,
+    steps: system.steps.map((s) => Math.max(1, Math.round(s / semi)) * semi),
+  };
+}
+
+export const WESTERN_DIATONIC: ScaleSystem = roundToSemitones(DIATONIC_72);
+
 export const DEGREE_NAMES = ['Ni', 'Pa', 'Vou', 'Ga', 'Di', 'Ke', 'Zo'] as const;
 export const DEGREE_NAMES_GREEK = ['Νη', 'Πα', 'Βου', 'Γα', 'Δι', 'Κε', 'Ζω'] as const;
 
