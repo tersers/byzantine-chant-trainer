@@ -120,6 +120,6 @@ const meta = notes.map((n, i) => {
   };
 });
 
-const json = { source: 'One singer, the diatonic scale from Ni up to the upper Ni, one sung note name at a time.', sampleRate: SR, notes: meta };
+const json = { source: 'Sung by Celeste Lingas: the diatonic scale from Ni up to the upper Ni, one sung note name at a time.', sampleRate: SR, notes: meta };
 writeFileSync(join(outDir, 'notes.json'), JSON.stringify(json) + '\n');
 console.log(`Wrote ${join(outDir, 'notes.json')}`);

@@ -56,7 +56,7 @@ Two voices, chosen under Practice settings → Reference voice.
 
 ### Recorded singer (default)
 
-A friend of the project sang the scale from Ni up to the upper Ni, one note name at a time. That
+Celeste Lingas sang the scale from Ni up to the upper Ni, one note name at a time. That
 recording is cut into one sample per note (`src/voice/notes/*.wav`, 32 kHz mono), and each note is
 moved to the exact pitch the trainer needs from the user's Ni, so the singer's own tuning doesn't
 matter. Lower notes (Di, Ke, Zo below Ni) use the same names from the octave above.
