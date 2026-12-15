@@ -1,4 +1,4 @@
-import { ReferenceAudio } from './audio';
+import { ReferenceAudio } from './voice/recorded';
 import { PitchTracker, preferPlayAndRecord, resumeContext, type SimulatedVoice } from './pitch';
 import { showMicDebug } from './ui/micDebug';
 import { loadNi, loadSettings, saveNi, saveSettings, type Settings } from './settings';
@@ -56,7 +56,6 @@ export class App {
   updateSettings(patch: Partial<Settings>): void {
     this.settings = { ...this.settings, ...patch };
     saveSettings(this.settings);
-    if (patch.voice) this.ref?.setVoice(patch.voice, this.niHz);
   }
 
   setNi(hz: number): void {
@@ -72,7 +71,7 @@ export class App {
       keepRunning(this.ctx);
     }
     void resumeContext(this.ctx);
-    this.ref ??= new ReferenceAudio(this.ctx, this.settings.voice);
+    this.ref ??= new ReferenceAudio(this.ctx);
     return this.ctx;
   }
 

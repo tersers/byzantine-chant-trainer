@@ -39,7 +39,7 @@ The live site is **https://tasos.ca/byzantine-chant/**, served by Cloudflare.
   Cloudflare must stay `byzantine-chant` to match `wrangler.jsonc`.
 - To deploy by hand: `pnpm build && npx wrangler deploy`.
 
-Headphones are recommended if you use the Ison drone. Browser echo cancellation is switched off
+Headphones are recommended if you use the ison drone. Browser echo cancellation is switched off
 (it distorts pitch), so the microphone would otherwise hear the drone.
 
 ### Simulated voice (for demos and testing)
@@ -51,10 +51,6 @@ Add `&seed=3` for a repeatable melody. Production builds ignore `?sim` unless bu
 `VITE_ENABLE_SIM=1`.
 
 ## Reference voice
-
-Two voices, chosen under Practice settings → Reference voice.
-
-### Recorded singer (default)
 
 Celeste Lingas sang the scale from Ni up to the upper Ni, one note name at a time. That
 recording is cut into one sample per note (`src/voice/notes/*.wav`, 32 kHz mono), and each note is
@@ -73,25 +69,6 @@ matter. Lower notes (Di, Ke, Zo below Ni) use the same names from the octave abo
   `node --experimental-strip-types scripts/build-voice.mjs recording.m4a`. It finds the eight notes,
   prints how far each step is from the 72-moria scale, trims and evens out each note, and writes the
   WAVs and `src/voice/notes.json` (each note's pitch and pitch marks).
-
-### Synth choir (Ison)
-
-**[Ison](https://github.com/Akashic-Trance-Machines/Ison)** is a drone choir synth by Akashic Trance
-Machines, made for the Byzantine ison ([web version](https://akashic-trance-machines.github.io/Ison/)).
-Its choir is a handful of singers per note, each with its own vibrato, pitch drift and breathing,
-through vowel formants, chorus and reverb.
-
-- `vendor/ison/` holds Ison's engine (C, unmodified, from commit `7eafe9e`) and its licence, the
-  [Mozilla Public License 2.0](vendor/ison/LICENSE). See [vendor/ison/README.md](vendor/ison/README.md).
-- `src/ison/ison.wasm` is that engine compiled to WebAssembly (Ison's own web build).
-- `src/ison/worklet.js` (MPL-2.0, adapted from Ison's web app) runs it in an AudioWorklet.
-- `src/ison/voice.ts` sets it up for the trainer: the "Monks in a Cave" preset with only the choir,
-  no shimmer, and exact microtonal pitches (nearest semitone in the key, the rest in the tuning
-  reference). Two engines run, one for the drone and one for the reference tones, each asleep when
-  silent.
-
-MPL-2.0 applies file by file: the Ison files keep their licence, and the rest of this project is
-unaffected.
 
 ## Notation font
 
@@ -130,9 +107,7 @@ Ni *martyria* (the red sign that states the starting note, not sung) and an Ison
 | `src/calibrate.ts` | Captures a steady Ni (1.3 s window, tolerant of vibrato and glitches) |
 | `src/trainer.ts` | Pure state machine: in tune / high / low, hold-to-advance, per-note stats |
 | `src/feedback.ts` | Smoothed five-band feedback ("A bit high", "Too low") and the gauge needle's easing |
-| `src/audio.ts` | Reference tone and ison drone, in the chosen voice |
-| `src/voice/` | The recorded singer: samples, pitch-mark analysis, PSOLA pitch shifting and the ison loop |
-| `src/ison/` | The synth choir: Ison's engine (`vendor/ison/`) in an AudioWorklet |
+| `src/voice/` | Reference tone and ison drone: the recorded singer's samples, pitch-mark analysis, PSOLA pitch shifting and the ison loop |
 | `src/ui/` | Screens: welcome, set Ni, trainer, summary |
 
 A note is accepted after it has been held within the in-tune range for 0.8 s. The range is set in

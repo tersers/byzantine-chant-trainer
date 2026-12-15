@@ -1,9 +1,8 @@
 /**
- * Reference audio sung by a real singer: the recorded scale (./notes.ts), each note moved to the
+ * Reference audio: a held note on request and an optional ison drone on Ni, sung by a real singer: the recorded scale (./notes.ts), each note moved to the
  * exact pitch the trainer asks for by ./psola.ts, which keeps the voice sounding like the same
  * person at any pitch. The ison drone is the singer's Ni, looped seamlessly.
  */
-import type { VoiceEngine } from '../audio';
 import meta from './notes.json';
 import { noteForDegree, noteSource, parseWav16, type VoiceMeta } from './notes';
 import { renderLoop, renderTone, type NoteSource } from './psola';
@@ -27,7 +26,7 @@ interface Playing {
   gain: GainNode;
 }
 
-export class RecordedAudio implements VoiceEngine {
+export class ReferenceAudio {
   private readonly notes: Promise<NoteSource[]>;
   private readonly out: AudioNode;
   private readonly droneDuck: GainNode;
