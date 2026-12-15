@@ -1,3 +1,4 @@
+import { FLAT_ZO_DEFAULT, FLAT_ZO_MAX, FLAT_ZO_MIN } from './attraction';
 import type { ExerciseMode } from './exercise';
 import { centsPerMorion, DIATONIC_72, WESTERN_DIATONIC, type ScaleSystem } from './scale';
 
@@ -26,6 +27,10 @@ export interface Settings {
   feedback: FeedbackStyle;
   voice: VoiceKind;
   tuning: TuningId;
+  /** Sing Zo lower when the line comes down from Ni and keeps going down (Ni' Zo Ke). */
+  flatZo: boolean;
+  /** How far that Zo is lowered, in whole moria (2 to 6). */
+  flatZoMoria: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -38,6 +43,8 @@ export const DEFAULT_SETTINGS: Settings = {
   feedback: 'simple',
   voice: 'recorded',
   tuning: 'byzantine',
+  flatZo: false,
+  flatZoMoria: FLAT_ZO_DEFAULT,
 };
 
 export const RANGES: Record<RangeId, { label: string; min: number; max: number }> = {
@@ -69,6 +76,11 @@ export const TUNINGS: Record<TuningId, { label: string; system: ScaleSystem }> =
 
 export function tuningSystem(s: Pick<Settings, 'tuning'>): ScaleSystem {
   return TUNINGS[s.tuning].system;
+}
+
+/** Moria to lower Zo by on the way down, or 0 when the setting is off. */
+export function flatZoMoria(s: Pick<Settings, 'flatZo' | 'flatZoMoria'>): number {
+  return s.flatZo ? s.flatZoMoria : 0;
 }
 
 export const LENGTHS = [8, 12, 16] as const;
@@ -131,6 +143,11 @@ export function loadSettings(): Settings {
     feedback: parsed.feedback && parsed.feedback in FEEDBACK_STYLES ? parsed.feedback : d.feedback,
     voice: parsed.voice && parsed.voice in VOICES ? parsed.voice : d.voice,
     tuning: parsed.tuning && parsed.tuning in TUNINGS ? parsed.tuning : d.tuning,
+    flatZo: typeof parsed.flatZo === 'boolean' ? parsed.flatZo : d.flatZo,
+    flatZoMoria:
+      Number.isInteger(parsed.flatZoMoria) && parsed.flatZoMoria! >= FLAT_ZO_MIN && parsed.flatZoMoria! <= FLAT_ZO_MAX
+        ? parsed.flatZoMoria!
+        : d.flatZoMoria,
   };
 }
 

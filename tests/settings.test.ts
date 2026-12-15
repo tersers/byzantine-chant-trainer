@@ -9,6 +9,7 @@ import {
   saveSettings,
   toleranceCents,
   tuningSystem,
+  flatZoMoria,
 } from '../src/settings';
 
 class MemoryStorage {
@@ -40,6 +41,15 @@ describe('settings', () => {
   it('repairs invalid values field by field', () => {
     store.setItem(SETTINGS_KEY, JSON.stringify({ toleranceMoria: 7, feedback: 'loud', mode: 'x', length: 9, range: 'nope', showNoteNames: false }));
     expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, showNoteNames: false });
+  });
+  it('keeps flat Zo off by default at 4 moria, and repairs a bad amount', () => {
+    expect(DEFAULT_SETTINGS.flatZo).toBe(false);
+    expect(DEFAULT_SETTINGS.flatZoMoria).toBe(4);
+    expect(flatZoMoria(DEFAULT_SETTINGS)).toBe(0);
+    store.setItem(SETTINGS_KEY, JSON.stringify({ flatZo: true, flatZoMoria: 9 }));
+    expect(loadSettings()).toMatchObject({ flatZo: true, flatZoMoria: 4 });
+    saveSettings({ ...DEFAULT_SETTINGS, flatZo: true, flatZoMoria: 6 });
+    expect(flatZoMoria(loadSettings())).toBe(6);
   });
   it('defaults to simple word feedback and a ±1½ moria range', () => {
     expect(DEFAULT_SETTINGS.feedback).toBe('simple');

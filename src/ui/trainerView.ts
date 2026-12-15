@@ -3,9 +3,9 @@ import { generateExercise, seededRandom } from '../exercise';
 import { Smoother } from '../feedback';
 import { neumeSvg } from '../neumes';
 import { centsOffset, degreeName, nearestWesternNote } from '../scale';
-import { RANGES, toleranceCents, tuningSystem } from '../settings';
+import { flatZoMoria, RANGES, toleranceCents, tuningSystem } from '../settings';
 import { Trainer } from '../trainer';
-import { $, fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
+import { $, esc, fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 import { highlightRung, ladderSvg, placeVoice } from './ladder';
 import { Meter, meterHtml, toggleLabel } from './meter';
 import { NeumeStrip, neumeStripHtml } from './neumeStrip';
@@ -28,7 +28,7 @@ export function renderTrainer(app: App): void {
     maxDegree: range.max,
     random: app.seed !== null ? seededRandom(app.seed) : Math.random,
   });
-  const trainer = new Trainer(steps, ni, { toleranceCents: tolerance, system });
+  const trainer = new Trainer(steps, ni, { toleranceCents: tolerance, system, flatZoMoria: flatZoMoria(s) });
 
   app.root.innerHTML = `
   <main class="screen train fb-${s.feedback}${s.showNoteNames ? '' : ' hide-names'}">
@@ -47,7 +47,7 @@ export function renderTrainer(app: App): void {
       </div>
     </div>
 
-    ${neumeStripHtml(steps)}
+    ${neumeStripHtml(steps, trainer.offsetsMoria)}
 
     <section class="stage">
       <div class="current-card">
@@ -92,9 +92,12 @@ export function renderTrainer(app: App): void {
     $(root, '#cur-name').innerHTML = `${step.neume.name} <span class="greek">${step.neume.greekName}</span>`;
     $(root, '#cur-desc').textContent =
       i === 0 ? 'Begin on your Ni.' : `${step.neume.description} ${degreeName(steps[i - 1].degree)} → ${degreeName(step.degree)}`;
-    $(root, '#cur-target').textContent = `Target: ${degreeName(step.degree)} (${degreeName(step.degree, true)}) · ${fmtHz(trainer.targetHz(i))}`;
+    const shift = trainer.offsetMoria(i);
+    $(root, '#cur-target').innerHTML = `Target: ${esc(degreeName(step.degree))}${shift ? ' <span class="flat-tag">♭</span>' : ''} (${esc(
+      degreeName(step.degree, true),
+    )}) · ${fmtHz(trainer.targetHz(i))}${shift ? `<br>Flat Zo: sung ${-shift} moria lower on the way down` : ''}`;
     $(root, '#progress').textContent = `Note ${i + 1} of ${steps.length}`;
-    highlightRung(ladder, step.degree);
+    highlightRung(ladder, step.degree, shift);
     simTarget = trainer.targetHz(i);
     backBtn.disabled = i === 0;
   };
