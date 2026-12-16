@@ -7,9 +7,6 @@ export type RangeId = 'ni-di' | 'ni-ni' | 'low' | 'wide';
 /** How the trainer shows pitch: plain words ("A bit high") or the moving gauge. */
 export type FeedbackStyle = 'simple' | 'gauge';
 
-/** Who sings the reference notes and the ison: the recorded singer, or Ison's synthesised choir. */
-export type VoiceKind = 'recorded' | 'choir';
-
 /**
  * Which tuning the targets, reference notes and ladder use: the Byzantine 72-moria scale, or
  * each step rounded to the nearest piano tone or semitone (a major scale from Ni).
@@ -25,7 +22,6 @@ export interface Settings {
   showNoteNames: boolean;
   drone: boolean;
   feedback: FeedbackStyle;
-  voice: VoiceKind;
   tuning: TuningId;
   /** Sing Zo lower when the line comes down from Ni and keeps going down (Ni' Zo Ke). */
   flatZo: boolean;
@@ -41,7 +37,6 @@ export const DEFAULT_SETTINGS: Settings = {
   showNoteNames: true,
   drone: false,
   feedback: 'simple',
-  voice: 'recorded',
   tuning: 'byzantine',
   flatZo: false,
   flatZoMoria: FLAT_ZO_DEFAULT,
@@ -62,11 +57,6 @@ export const MODES: Record<ExerciseMode, string> = {
 export const FEEDBACK_STYLES: Record<FeedbackStyle, string> = {
   simple: 'Simple words',
   gauge: 'Gauge',
-};
-
-export const VOICES: Record<VoiceKind, string> = {
-  recorded: 'Recorded singer',
-  choir: 'Synth choir (Ison)',
 };
 
 export const TUNINGS: Record<TuningId, { label: string; system: ScaleSystem }> = {
@@ -141,7 +131,6 @@ export function loadSettings(): Settings {
     showNoteNames: typeof parsed.showNoteNames === 'boolean' ? parsed.showNoteNames : d.showNoteNames,
     drone: typeof parsed.drone === 'boolean' ? parsed.drone : d.drone,
     feedback: parsed.feedback && parsed.feedback in FEEDBACK_STYLES ? parsed.feedback : d.feedback,
-    voice: parsed.voice && parsed.voice in VOICES ? parsed.voice : d.voice,
     tuning: parsed.tuning && parsed.tuning in TUNINGS ? parsed.tuning : d.tuning,
     flatZo: typeof parsed.flatZo === 'boolean' ? parsed.flatZo : d.flatZo,
     flatZoMoria:
