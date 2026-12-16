@@ -1,10 +1,16 @@
 import type { ExerciseMode } from './exercise';
-import { centsPerMorion } from './scale';
+import { centsPerMorion, DIATONIC_72, WESTERN_DIATONIC, type ScaleSystem } from './scale';
 
 export type RangeId = 'ni-di' | 'ni-ni' | 'low' | 'wide';
 
 /** How the trainer shows pitch: plain words ("A bit high") or the moving gauge. */
 export type FeedbackStyle = 'simple' | 'gauge';
+
+/**
+ * Which tuning the targets, reference notes and ladder use: the Byzantine 72-moria scale, or
+ * each step rounded to the nearest piano tone or semitone (a major scale from Ni).
+ */
+export type TuningId = 'byzantine' | 'western';
 
 export interface Settings {
   /** How far from the target still counts as in tune, either side, in moria. */
@@ -15,6 +21,7 @@ export interface Settings {
   showNoteNames: boolean;
   drone: boolean;
   feedback: FeedbackStyle;
+  tuning: TuningId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showNoteNames: true,
   drone: false,
   feedback: 'simple',
+  tuning: 'byzantine',
 };
 
 export const RANGES: Record<RangeId, { label: string; min: number; max: number }> = {
@@ -43,6 +51,15 @@ export const FEEDBACK_STYLES: Record<FeedbackStyle, string> = {
   simple: 'Simple words',
   gauge: 'Gauge',
 };
+
+export const TUNINGS: Record<TuningId, { label: string; system: ScaleSystem }> = {
+  byzantine: { label: 'Byzantine (72 moria)', system: DIATONIC_72 },
+  western: { label: 'Western (tones and semitones)', system: WESTERN_DIATONIC },
+};
+
+export function tuningSystem(s: Pick<Settings, 'tuning'>): ScaleSystem {
+  return TUNINGS[s.tuning].system;
+}
 
 export const LENGTHS = [8, 12, 16] as const;
 
@@ -102,6 +119,7 @@ export function loadSettings(): Settings {
     showNoteNames: typeof parsed.showNoteNames === 'boolean' ? parsed.showNoteNames : d.showNoteNames,
     drone: typeof parsed.drone === 'boolean' ? parsed.drone : d.drone,
     feedback: parsed.feedback && parsed.feedback in FEEDBACK_STYLES ? parsed.feedback : d.feedback,
+    tuning: parsed.tuning && parsed.tuning in TUNINGS ? parsed.tuning : d.tuning,
   };
 }
 

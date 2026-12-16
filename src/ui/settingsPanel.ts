@@ -1,5 +1,5 @@
 import type { App } from '../app';
-import { FEEDBACK_STYLES, LENGTHS, MODES, RANGES, TOLERANCES, type Settings } from '../settings';
+import { FEEDBACK_STYLES, LENGTHS, MODES, RANGES, TOLERANCES, TUNINGS, type Settings } from '../settings';
 
 export function settingsPanelHtml(s: Settings, open = false): string {
   const opt = (value: string | number, label: string, current: string | number) =>
@@ -15,6 +15,9 @@ export function settingsPanelHtml(s: Settings, open = false): string {
       </label>
       <label>Notes per melody
         <select name="length" ${s.mode === 'scale' ? 'disabled' : ''}>${LENGTHS.map((n) => opt(n, String(n), s.length)).join('')}</select>
+      </label>
+      <label>Tuning
+        <select name="tuning">${Object.entries(TUNINGS).map(([k, t]) => opt(k, t.label, s.tuning)).join('')}</select>
       </label>
       <label>Counts as in tune within
         <select name="toleranceMoria">${TOLERANCES.map((t) => opt(t.moria, t.label, s.toleranceMoria)).join('')}</select>
