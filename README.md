@@ -144,6 +144,14 @@ Pitch feedback comes in two styles, switchable in settings or with the button un
 and **Gauge** shows a needle against a moria scale. Both are eased so a wobbly voice doesn't make
 them flicker; "a bit" ends at the in-tune range plus the same again (and never less than about 2 moria more).
 
+**Tuning** (Practice settings) is Byzantine by default: the 72-moria diatonic scale, 12-10-8-12-12-10-8.
+**Western** rounds each step to the nearest piano step, so 12 and 10 become a whole tone and 8 a
+semitone: a major scale from Ni. Only Vou and Zo move (each 2 moria higher). Targets, reference notes,
+the in-tune check and the scale ladder all follow the choice; the ladder labels steps "tone" and
+"semitone" and marks with dashes where Vou and Zo sit in Byzantine tuning.
+The welcome page shows both scales side by side, with the Western one labelled by the step it was
+rounded from ("10 → tone"), and marks the one in use.
+
 ## Adding a neume
 
 Add an entry to `NEUMES` in `src/neumes.ts` with its interval in diatonic steps and an SVG path in a

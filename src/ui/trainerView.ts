@@ -3,7 +3,7 @@ import { generateExercise, seededRandom } from '../exercise';
 import { Smoother } from '../feedback';
 import { neumeSvg } from '../neumes';
 import { centsOffset, degreeName, nearestWesternNote } from '../scale';
-import { RANGES, toleranceCents } from '../settings';
+import { RANGES, toleranceCents, tuningSystem } from '../settings';
 import { Trainer } from '../trainer';
 import { $, fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 import { highlightRung, ladderSvg, placeVoice } from './ladder';
@@ -20,6 +20,7 @@ export function renderTrainer(app: App): void {
   const s = app.settings;
   const range = RANGES[s.range];
   const tolerance = toleranceCents(s);
+  const system = tuningSystem(s);
   const steps = generateExercise({
     mode: s.mode,
     length: s.length,
@@ -27,13 +28,15 @@ export function renderTrainer(app: App): void {
     maxDegree: range.max,
     random: app.seed !== null ? seededRandom(app.seed) : Math.random,
   });
-  const trainer = new Trainer(steps, ni, { toleranceCents: tolerance });
+  const trainer = new Trainer(steps, ni, { toleranceCents: tolerance, system });
 
   app.root.innerHTML = `
   <main class="screen train fb-${s.feedback}${s.showNoteNames ? '' : ' hide-names'}">
     <h1 class="visually-hidden" tabindex="-1">Singing exercise</h1>
     <div class="topbar">
-      <div class="ni-badge"><span class="small">Ni</span> <strong>${fmtHz(ni)}</strong> <span class="small">≈ ${nearestWesternNote(ni).name}</span></div>
+      <div class="ni-badge"><span class="small">Ni</span> <strong>${fmtHz(ni)}</strong> <span class="small">≈ ${nearestWesternNote(ni).name}</span>${
+        s.tuning === 'western' ? ' <span class="tuning-badge" title="Steps rounded to piano tones and semitones">Western tuning</span>' : ''
+      }</div>
       <div class="small" id="progress" aria-live="polite"></div>
       <div class="top-actions">
         <button id="pause" class="ghost">Pause</button>
@@ -61,7 +64,7 @@ export function renderTrainer(app: App): void {
         <p class="small muted">${isIOS() ? IOS_HEADPHONES_TIP : 'Use headphones for the drone so the microphone only hears you.'}</p>
       </div>
       ${meterHtml(tolerance, s.feedback)}
-      <div class="ladder-wrap">${ladderSvg({ min: range.min, max: range.max, target: 0, height: 320 })}</div>
+      <div class="ladder-wrap">${ladderSvg({ min: range.min, max: range.max, target: 0, height: 320, system })}</div>
     </section>
 
     <div class="verdict silent" id="verdict" aria-live="polite">Sing your Ni</div>
@@ -75,7 +78,7 @@ export function renderTrainer(app: App): void {
 
   const root = app.root;
   const strip = new NeumeStrip(root);
-  const meter = new Meter(root, tolerance, s.feedback);
+  const meter = new Meter(root, tolerance, s.feedback, system);
   // Ease the ladder's voice dot too, so it glides instead of twitching.
   const dotEase = new Smoother(120);
   const ladder = $<SVGSVGElement>(root, '.ladder');

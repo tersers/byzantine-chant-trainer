@@ -8,6 +8,7 @@ import {
   saveNi,
   saveSettings,
   toleranceCents,
+  tuningSystem,
 } from '../src/settings';
 
 class MemoryStorage {
@@ -70,6 +71,22 @@ describe('settings', () => {
     expect(loadSettings()).toEqual(DEFAULT_SETTINGS);
     expect(() => saveSettings(DEFAULT_SETTINGS)).not.toThrow();
     expect(loadNi()).toBeNull();
+  });
+});
+
+describe('tuning setting', () => {
+  it('defaults to Byzantine tuning', () => {
+    expect(loadSettings().tuning).toBe('byzantine');
+    expect(tuningSystem(DEFAULT_SETTINGS).steps).toEqual([12, 10, 8, 12, 12, 10, 8]);
+  });
+  it('saves and restores Western tuning', () => {
+    saveSettings({ ...DEFAULT_SETTINGS, tuning: 'western' });
+    expect(loadSettings().tuning).toBe('western');
+    expect(tuningSystem(loadSettings()).steps).toEqual([12, 12, 6, 12, 12, 12, 6]);
+  });
+  it('repairs an unknown tuning', () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tuning: 'just' }));
+    expect(loadSettings().tuning).toBe('byzantine');
   });
 });
 

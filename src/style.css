@@ -231,7 +231,7 @@ svg.martyria {
 }
 .about {
   display: grid;
-  grid-template-columns: 1fr 220px;
+  grid-template-columns: 1fr minmax(0, 420px);
   gap: 32px;
   align-items: center;
   background: var(--card);
@@ -242,6 +242,36 @@ svg.martyria {
 }
 .about p {
   margin: 0 0 0.7em;
+}
+
+.scale-figs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.scale-fig {
+  margin: 0;
+  padding: 10px 6px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+.scale-fig.in-use {
+  border-color: var(--gold);
+  background: #fbf3e2;
+}
+.scale-fig figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  min-height: 4.2em;
+}
+.in-use-tag {
+  font-size: 0.75rem;
+  padding: 0.05em 0.6em;
+  border-radius: 999px;
+  background: #f8e6c2;
 }
 
 /* ---------- ladder */
@@ -284,6 +314,20 @@ svg.ladder {
   stroke: var(--muted);
   stroke-width: 1;
   opacity: 0.45;
+}
+.ladder .byz-mark {
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.tuning-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0.1em 0.5em;
+  border-radius: 999px;
+  background: #f8e6c2;
+  color: var(--ink);
+  font-size: 0.8rem;
 }
 .ladder .voice {
   fill: var(--ink);
