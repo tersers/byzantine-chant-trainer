@@ -42,7 +42,7 @@ export function ladderSvg(opts: {
     if (ghost) moved = true;
     out += `${ghost}<g class="rung${d === target ? ' target' : ''}${isNi ? ' ni' : ''}" data-degree="${d}">
       <line x1="60" x2="148" y1="${yy}" y2="${yy}"/>
-      <text class="deg" x="52" y="${yy + 5}" text-anchor="end">${esc(degreeName(d))}</text>
+      <text class="deg" x="52" y="${yy + 5}" text-anchor="end">${esc(degreeName(d))}<tspan class="flat-sign">♭</tspan></text>
       <text class="greek" x="156" y="${yy + 5}">${esc(degreeName(d, true))}</text>
     </g>`;
     if (d > min) {
@@ -60,7 +60,8 @@ export function ladderSvg(opts: {
     : `Diatonic scale from ${degreeName(min)} to ${degreeName(max)}, step sizes in moria`;
   return `<svg class="ladder${western ? ' western' : ''}" viewBox="0 0 200 ${height}" data-min="${min}" data-max="${max}"
     data-system="${esc(system.id)}" role="img" aria-label="${esc(label)}">
-    ${out}<circle class="voice" cx="104" cy="-20" r="7"/></svg>`;
+    ${out}<g class="flat-mark" aria-hidden="true" hidden><line x1="60" x2="82" y1="0" y2="0"/><line x1="126" x2="148" y1="0" y2="0"/></g>
+    <circle class="voice" cx="104" cy="-20" r="7"/></svg>`;
 }
 
 /** Short dashed ends of a rung, left clear in the middle for the step label. */
@@ -116,6 +117,30 @@ export function placeVoice(svg: SVGSVGElement, centsAboveNi: number | null): voi
   dot.classList.add('on');
 }
 
-export function highlightRung(svg: SVGSVGElement, degree: number): void {
-  svg.querySelectorAll<SVGGElement>('.rung').forEach((r) => r.classList.toggle('target', Number(r.dataset.degree) === degree));
+/** Height in the ladder's own units for a pitch given in moria above Ni. */
+function yForMoria(svg: SVGSVGElement, m: number): number {
+  const system = systemById(svg.dataset.system);
+  const top = degreeToMoria(Number(svg.dataset.max), system);
+  const bottom = degreeToMoria(Number(svg.dataset.min), system);
+  return PAD + ((top - m) / (top - bottom)) * (svg.viewBox.baseVal.height - 2 * PAD);
+}
+
+/**
+ * Mark the note to sing. `offsetMoria` moves the target off its rung (a flattened Zo): the rung
+ * then fades to a dashed line, its name gets a ♭, and a red line shows where to sing instead
+ * (open in the middle so the step size stays readable).
+ */
+export function highlightRung(svg: SVGSVGElement, degree: number, offsetMoria = 0): void {
+  svg.querySelectorAll<SVGGElement>('.rung').forEach((r) => {
+    const on = Number(r.dataset.degree) === degree;
+    r.classList.toggle('target', on);
+    r.classList.toggle('moved', on && offsetMoria !== 0);
+  });
+  const mark = svg.querySelector<SVGGElement>('.flat-mark');
+  if (!mark) return;
+  mark.toggleAttribute('hidden', offsetMoria === 0);
+  if (offsetMoria === 0) return;
+  const system = systemById(svg.dataset.system);
+  const yy = r(yForMoria(svg, degreeToMoria(degree, system) + offsetMoria));
+  mark.setAttribute('transform', `translate(0 ${yy})`);
 }

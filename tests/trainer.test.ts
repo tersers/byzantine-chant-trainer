@@ -215,3 +215,35 @@ describe('Trainer in Western tuning', () => {
     expect(tr.targetHz(1)).toBeCloseTo(at(1));
   });
 });
+
+describe('Trainer with flat Zo going down', () => {
+  const down: ExerciseStep[] = [
+    { neume: ISON, degree: 7 },
+    { neume: APOSTROPHOS, degree: 6 },
+    { neume: APOSTROPHOS, degree: 5 },
+  ];
+  const morion = 1200 / 72;
+
+  it('targets Zo the chosen number of moria lower, and scores against that', () => {
+    const tr = new Trainer(down, NI, { toleranceCents: 25, flatZoMoria: 4, cooldownMs: 0 });
+    expect(tr.offsetMoria(1)).toBe(-4);
+    expect(tr.targetHz(1)).toBeCloseTo(off(at(6), -4 * morion));
+    expect(tr.targetHz(2)).toBeCloseTo(at(5));
+    sing(tr, at(7), 0, 1500);
+    expect(tr.currentIndex).toBe(1);
+    // Normal Zo is now too high; the lowered Zo is in tune.
+    expect(tr.push(1600, at(6)).verdict).toBe('high');
+    expect(tr.push(1633, off(at(6), -4 * morion)).verdict).toBe('in-tune');
+  });
+
+  it('lowers Zo in Western tuning too', () => {
+    const tr = new Trainer(down, NI, { toleranceCents: 25, flatZoMoria: 2, system: WESTERN_DIATONIC });
+    expect(tr.targetHz(1)).toBeCloseTo(off(frequencyForDegree(NI, 6, WESTERN_DIATONIC), -2 * morion));
+  });
+
+  it('leaves every note alone when off', () => {
+    const tr = new Trainer(down, NI, { toleranceCents: 25 });
+    expect(tr.offsetMoria(1)).toBe(0);
+    expect(tr.targetHz(1)).toBeCloseTo(at(6));
+  });
+});

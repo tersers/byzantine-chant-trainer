@@ -306,6 +306,24 @@ svg.ladder {
 .ladder .rung.target .deg {
   fill: var(--red);
 }
+.ladder .rung.target.moved line {
+  stroke: var(--line);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.ladder .flat-mark[hidden] {
+  display: none;
+}
+.ladder .flat-mark line {
+  stroke: var(--red);
+  stroke-width: 5;
+}
+.ladder .flat-sign {
+  font-weight: 700;
+}
+.ladder .rung:not(.moved) .flat-sign {
+  display: none;
+}
 .ladder .step {
   font-size: 12px;
   fill: var(--muted);
@@ -370,6 +388,36 @@ svg.ladder {
   gap: 8px;
   grid-column: span 2;
   color: var(--ink);
+}
+.settings-grid .flat-zo {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-grid .flat-zo p {
+  margin: 0;
+}
+.settings-grid label.slider {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.settings-grid label.slider span {
+  white-space: nowrap;
+  min-width: 9.5em;
+}
+.settings-grid label.slider input {
+  flex: 1;
+  max-width: 220px;
+  accent-color: var(--red);
+}
+.settings-grid label.slider input:disabled {
+  opacity: 0.4;
+}
+.flat-tag {
+  color: var(--red);
+  font-weight: 700;
 }
 
 .error {

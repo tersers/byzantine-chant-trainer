@@ -4,14 +4,15 @@ import { degreeName } from '../scale';
 import { esc } from './dom';
 
 /** The exercise as a line of notation: the Ni martyria (not sung), then one neume per note. */
-export function neumeStripHtml(steps: readonly ExerciseStep[]): string {
+/** `offsetsMoria` marks notes sung off their scale pitch (a flattened Zo) with a ♭. */
+export function neumeStripHtml(steps: readonly ExerciseStep[], offsetsMoria: readonly number[] = []): string {
   return `<ol class="strip" aria-label="Exercise notation">
     <li class="martyria-cell" aria-label="Starting note: Ni">${niMartyriaSvg()}<span class="label">start</span></li>
     ${steps
       .map(
         (s, i) => `<li class="step${i === 0 ? ' current' : ''}" data-i="${i}">
           ${neumeSvg(s.neume)}
-          <span class="label">${esc(degreeName(s.degree))}</span>
+          <span class="label">${esc(degreeName(s.degree))}${offsetsMoria[i] ? '<span class="flat-tag">♭</span>' : ''}</span>
           <span class="mark" aria-hidden="true"></span>
         </li>`,
       )

@@ -1,5 +1,6 @@
 import type { ExerciseStep } from './exercise';
-import { centsOffset, centsToMoria, DIATONIC_72, frequencyForDegree, type ScaleSystem } from './scale';
+import { flatZoOffsets } from './attraction';
+import { centsOffset, centsPerMorion, centsToMoria, DIATONIC_72, frequencyForDegree, type ScaleSystem } from './scale';
 
 export type Verdict = 'silent' | 'low' | 'high' | 'in-tune' | 'paused';
 
@@ -8,6 +9,8 @@ export interface TrainerOptions {
   toleranceCents: number;
   /** The tuning the targets come from. Defaults to the Byzantine 72-moria diatonic scale. */
   system?: ScaleSystem;
+  /** Lower Zo by this many moria when the line comes down from Ni and keeps going down. 0 or unset = off. */
+  flatZoMoria?: number;
   /** How long the note must be held in tune before moving on, in ms. */
   holdMs?: number;
   /** After advancing, hold time and stats are not counted for this long, in ms. */
@@ -63,6 +66,8 @@ export class Trainer {
   readonly results: NoteResult[] = [];
   private readonly tolerance: number;
   readonly system: ScaleSystem;
+  /** Moria each note is moved from its scale pitch (negative = lower), e.g. a flattened Zo. */
+  readonly offsetsMoria: readonly number[];
   private readonly holdTarget: number;
   private readonly cooldown: number;
   private readonly grace: number;
@@ -83,6 +88,10 @@ export class Trainer {
     this.niHz = niHz;
     this.tolerance = opts.toleranceCents;
     this.system = opts.system ?? DIATONIC_72;
+    this.offsetsMoria = flatZoOffsets(
+      steps.map((st) => st.degree),
+      opts.flatZoMoria ?? 0,
+    );
     this.holdTarget = opts.holdMs ?? 800;
     this.cooldown = opts.cooldownMs ?? 400;
     this.grace = opts.silenceGraceMs ?? 250;
@@ -101,8 +110,15 @@ export class Trainer {
   }
 
   targetHz(index = this.index): number {
-    const step = this.steps[Math.min(index, this.steps.length - 1)];
-    return frequencyForDegree(this.niHz, step.degree, this.system);
+    const i = Math.min(index, this.steps.length - 1);
+    const hz = frequencyForDegree(this.niHz, this.steps[i].degree, this.system);
+    const shift = this.offsetsMoria[i];
+    return shift ? hz * Math.pow(2, (shift * centsPerMorion(this.system)) / 1200) : hz;
+  }
+
+  /** Moria the note is moved from its scale pitch: negative when Zo is sung flat on the way down. */
+  offsetMoria(index = this.index): number {
+    return this.offsetsMoria[Math.min(index, this.steps.length - 1)];
   }
 
   start(t: number): void {
