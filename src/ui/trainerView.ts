@@ -3,7 +3,7 @@ import { generateExercise, seededRandom } from '../exercise';
 import { Smoother } from '../feedback';
 import { neumeSvg } from '../neumes';
 import { centsOffset, degreeName, nearestWesternNote } from '../scale';
-import { flatZoMoria, RANGES, toleranceCents, tuningSystem } from '../settings';
+import { flatZoMoria, RANGES, toleranceCents, tuningSystem, type TuningId } from '../settings';
 import { Trainer } from '../trainer';
 import { $, esc, fmtHz, IOS_HEADPHONES_TIP, isIOS } from './dom';
 import { highlightRung, ladderSvg, placeVoice } from './ladder';
@@ -34,9 +34,7 @@ export function renderTrainer(app: App): void {
   <main class="screen train fb-${s.feedback}${s.showNoteNames ? '' : ' hide-names'}">
     <h1 class="visually-hidden" tabindex="-1">Singing exercise</h1>
     <div class="topbar">
-      <div class="ni-badge"><span class="small">Ni</span> <strong>${fmtHz(ni)}</strong> <span class="small">≈ ${nearestWesternNote(ni).name}</span>${
-        s.tuning === 'western' ? ' <span class="tuning-badge" title="Steps rounded to piano tones and semitones">Western tuning</span>' : ''
-      }</div>
+      <div class="ni-badge"><span class="small">Ni</span> <strong>${fmtHz(ni)}</strong> <span class="small">≈ ${nearestWesternNote(ni).name}</span> ${tuningChip(s.tuning)}</div>
       <div class="small" id="progress" aria-live="polite"></div>
       <div class="top-actions">
         <button id="pause" class="ghost">Pause</button>
@@ -64,7 +62,7 @@ export function renderTrainer(app: App): void {
         <p class="small muted">${isIOS() ? IOS_HEADPHONES_TIP : 'Use headphones for the drone so the microphone only hears you.'}</p>
       </div>
       ${meterHtml(tolerance, s.feedback)}
-      <div class="ladder-wrap">${ladderSvg({ min: range.min, max: range.max, target: 0, height: 320, system })}</div>
+      <div class="ladder-wrap">${tuningChip(s.tuning)}${ladderSvg({ min: range.min, max: range.max, target: 0, height: 320, system })}</div>
     </section>
 
     <div class="verdict silent" id="verdict" aria-live="polite">Sing your Ni</div>
@@ -238,4 +236,11 @@ function simHtml(): string {
     <button data-cents="-50">Sing flat</button>
     <button data-cents="off">Silence</button>
   </div>`;
+}
+
+/** A small chip naming the tuning in use: shown above the scale, and in the top bar on phones (where the scale is hidden). */
+function tuningChip(tuning: TuningId): string {
+  return tuning === 'western'
+    ? '<span class="tuning-badge western" title="Steps rounded to piano tones and semitones">Western tuning</span>'
+    : '<span class="tuning-badge byzantine" title="Steps in moria, as sung in Byzantine chant">Byzantine tuning</span>';
 }

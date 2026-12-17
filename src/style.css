@@ -340,12 +340,22 @@ svg.ladder {
 }
 .tuning-badge {
   display: inline-block;
-  margin-left: 6px;
-  padding: 0.1em 0.5em;
+  padding: 0.1em 0.6em;
   border-radius: 999px;
   background: #f8e6c2;
   color: var(--ink);
   font-size: 0.8rem;
+  white-space: nowrap;
+}
+.tuning-badge.byzantine {
+  background: color-mix(in srgb, var(--red) 14%, white);
+}
+/* The chip sits above the scale; the top bar copy only shows on phones, where the scale is hidden. */
+.ladder-wrap .tuning-badge {
+  align-self: center;
+}
+.topbar .tuning-badge {
+  display: none;
 }
 .ladder .voice {
   fill: var(--ink);
@@ -620,7 +630,9 @@ svg.ladder {
   border-radius: var(--radius);
   padding: 10px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
 }
 .hide-names .ladder-wrap .deg,
 .hide-names .ladder-wrap .greek {
@@ -963,6 +975,10 @@ svg.ladder {
   }
   .ladder-wrap {
     display: none;
+  }
+  .topbar .tuning-badge {
+    display: inline-block;
+    margin-left: 4px;
   }
   .settings-grid {
     grid-template-columns: 1fr 1fr;
