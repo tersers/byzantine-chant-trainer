@@ -127,7 +127,7 @@ the in-tune check and the scale ladder all follow the choice; the ladder labels 
 The welcome page shows both scales side by side, with the Western one labelled by the step it was
 rounded from ("10 → tone"), and marks the one in use.
 
-**Flat Zo going down** (Practice settings, off by default) sings Zo lower when the line comes down
+**Flat Zo going down** (Practice settings, on by default) sings Zo lower when the line comes down
 from Ni and keeps going down, as in Ni' Zo Ke: Zo leans toward Ke. If the line stops on Zo or turns
 back up to Ni, Zo keeps its normal pitch. A repeated Zo (Ison) is treated as one held note. A slider
 sets how much lower, 2 to 6 moria (4 by default). It works in both tunings, and the target, the

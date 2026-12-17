@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   drone: false,
   feedback: 'simple',
   tuning: 'byzantine',
-  flatZo: false,
+  flatZo: true,
   flatZoMoria: FLAT_ZO_DEFAULT,
 };
 
@@ -99,6 +99,11 @@ function toleranceFromCents(cents: unknown): number | null {
 }
 
 export const SETTINGS_KEY = 'bct.settings.v1';
+/**
+ * Saved with the settings. Revision 2 turned Flat Zo going down on by default. Settings saved
+ * before that stored flatZo: false only because it was the old default, so it is ignored there.
+ */
+const SETTINGS_REV = 2;
 export const NI_KEY = 'bct.ni.v1';
 export const NI_MIN_HZ = 65;
 export const NI_MAX_HZ = 1100;
@@ -113,7 +118,7 @@ function storage(): Storage | null {
 
 /** Read settings, repairing any missing, unknown or out-of-range values. */
 export function loadSettings(): Settings {
-  let parsed: Partial<Settings> & { toleranceCents?: unknown } = {};
+  let parsed: Partial<Settings> & { toleranceCents?: unknown; rev?: unknown } = {};
   try {
     const raw = storage()?.getItem(SETTINGS_KEY);
     if (raw) parsed = JSON.parse(raw) ?? {};
@@ -132,7 +137,8 @@ export function loadSettings(): Settings {
     drone: typeof parsed.drone === 'boolean' ? parsed.drone : d.drone,
     feedback: parsed.feedback && parsed.feedback in FEEDBACK_STYLES ? parsed.feedback : d.feedback,
     tuning: parsed.tuning && parsed.tuning in TUNINGS ? parsed.tuning : d.tuning,
-    flatZo: typeof parsed.flatZo === 'boolean' ? parsed.flatZo : d.flatZo,
+    flatZo:
+      typeof parsed.flatZo === 'boolean' && typeof parsed.rev === 'number' && parsed.rev >= SETTINGS_REV ? parsed.flatZo : d.flatZo,
     flatZoMoria:
       Number.isInteger(parsed.flatZoMoria) && parsed.flatZoMoria! >= FLAT_ZO_MIN && parsed.flatZoMoria! <= FLAT_ZO_MAX
         ? parsed.flatZoMoria!
@@ -142,7 +148,7 @@ export function loadSettings(): Settings {
 
 export function saveSettings(s: Settings): void {
   try {
-    storage()?.setItem(SETTINGS_KEY, JSON.stringify(s));
+    storage()?.setItem(SETTINGS_KEY, JSON.stringify({ ...s, rev: SETTINGS_REV }));
   } catch {
     /* storage full or blocked: settings simply won't persist */
   }
