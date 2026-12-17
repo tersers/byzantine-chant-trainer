@@ -28,8 +28,8 @@ export function renderWelcome(app: App): void {
     </section>
 
     <div class="actions">
-      <button class="primary" id="start">${ni ? 'Set my Ni again' : 'Start: set my Ni'}</button>
-      ${ni ? `<button id="reuse">Use my last Ni (${fmtHz(ni)})</button>` : ''}
+      <button${ni ? '' : ' class="primary"'} id="start">${ni ? 'Set my Ni again' : 'Start: set my Ni'}</button>
+      ${ni ? `<button class="primary" id="reuse">Use my last Ni (${fmtHz(ni)})</button>` : ''}
     </div>
     <p class="small centre">The trainer listens through your microphone. Audio stays in your browser and is never recorded or uploaded.
     ${app.simulate ? '<br><strong>Simulated voice mode:</strong> no microphone is used.' : ''}</p>
