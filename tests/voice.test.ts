@@ -5,7 +5,15 @@ import { centsOffset, frequencyForDegree } from '../src/scale';
 import { findNotes, findPitchMarks, trackPitch } from '../src/voice/analysis';
 import meta from '../src/voice/notes.json';
 import { noteForDegree, noteSource, parseWav16, type VoiceMeta } from '../src/voice/notes';
-import { renderLoop, renderTone, type NoteSource } from '../src/voice/psola';
+import * as psola from '../src/voice/psola';
+import type { NoteSource } from '../src/voice/psola';
+import { Stretcher } from '../src/voice/stretch';
+
+const stretcher = await Stretcher.load();
+const engines = [
+  { name: 'Signalsmith Stretch', renderTone: stretcher.renderTone.bind(stretcher), renderLoop: stretcher.renderLoop.bind(stretcher) },
+  { name: 'PSOLA (fallback)', renderTone: psola.renderTone, renderLoop: psola.renderLoop },
+];
 
 const voice = meta as unknown as VoiceMeta;
 const sources: NoteSource[] = voice.notes.map((n) => {
@@ -53,7 +61,7 @@ describe('the recorded scale', () => {
   });
 });
 
-describe('pitch shifting', () => {
+describe.each(engines)('pitch shifting with $name', ({ renderTone }) => {
   for (const ni of [98, 130, 196, 262]) {
     it(`puts every note of the scale on pitch for Ni = ${ni} Hz`, () => {
       for (let d = 0; d <= 7; d++) {
@@ -77,14 +85,11 @@ describe('pitch shifting', () => {
   });
 });
 
-describe('the ison loop', () => {
+describe.each(engines)('the ison loop with $name', ({ renderLoop }) => {
   for (const ni of [110, 220]) {
     it(`loops seamlessly on Ni = ${ni} Hz`, () => {
       const sr = sources[0].sampleRate;
       const loop = renderLoop(sources[0], { hz: ni, seconds: 12 });
-      // A whole number of cycles, so the loop point falls on the same place in a cycle.
-      const cycles = (loop.length * ni) / sr;
-      expect(Math.abs(cycles - Math.round(cycles))).toBeLessThan(0.01);
       expect(Math.abs(centsOffset(pitchOf(loop, sr, 0, 1), ni))).toBeLessThan(2);
       // The jump from the last sample back to the first is no bigger than the steps inside the loop.
       const steps = Array.from(loop.subarray(1), (v, i) => Math.abs(v - loop[i])).sort((a, b) => a - b);
@@ -98,6 +103,49 @@ describe('the ison loop', () => {
       expect(Math.max(...sec) / Math.min(...sec)).toBeLessThan(1.5);
     });
   }
+});
+
+describe('a low voice', () => {
+  /** Share of 1 ms windows in the middle of a sound that are near silent (under 5% of its level). */
+  function quietShare(x: Float32Array, sr: number): number {
+    const w = Math.round(sr / 1000);
+    const a = Math.floor(x.length * 0.35);
+    const b = Math.floor(x.length * 0.75);
+    let total = 0;
+    for (let i = a; i < b; i++) total += x[i] * x[i];
+    const rms = Math.sqrt(total / (b - a));
+    let quiet = 0;
+    let windows = 0;
+    for (let i = a; i + w < b; i += w) {
+      let sum = 0;
+      for (let j = i; j < i + w; j++) sum += x[j] * x[j];
+      if (Math.sqrt(sum / w) < 0.05 * rms) quiet++;
+      windows++;
+    }
+    return quiet / windows;
+  }
+
+  it('sounds continuous with Signalsmith Stretch, where PSOLA leaves a gap in every cycle', () => {
+    // The singer's Ni is about 249 Hz; a bass's is nearer 95 Hz, well over an octave lower.
+    for (const ni of [95, 125]) {
+      for (const d of [0, 3, 7]) {
+        const src = sources[noteForDegree(d)];
+        const hz = frequencyForDegree(ni, d);
+        expect(quietShare(stretcher.renderTone(src, { hz, seconds: 1.2 }), src.sampleRate), `Ni ${ni}, degree ${d}`).toBe(0);
+      }
+    }
+    // The reason for the change: PSOLA's grains sit far apart, with silence between them.
+    expect(quietShare(psola.renderTone(sources[0], { hz: 95, seconds: 1.2 }), sources[0].sampleRate)).toBeGreaterThan(0.2);
+  });
+});
+
+describe('the PSOLA ison loop', () => {
+  it('is a whole number of cycles, so the loop point falls on the same place in a cycle', () => {
+    const sr = sources[0].sampleRate;
+    const loop = psola.renderLoop(sources[0], { hz: 110, seconds: 12 });
+    const cycles = (loop.length * 110) / sr;
+    expect(Math.abs(cycles - Math.round(cycles))).toBeLessThan(0.01);
+  });
 });
 
 describe('analysis', () => {

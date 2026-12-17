@@ -57,14 +57,19 @@ recording is cut into one sample per note (`src/voice/notes/*.wav`, 32 kHz mono)
 moved to the exact pitch the trainer needs from the user's Ni, so the singer's own tuning doesn't
 matter. Lower notes (Di, Ke, Zo below Ni) use the same names from the octave above.
 
-- **Pitch shifting** is PSOLA (`src/voice/psola.ts`): the note is cut into grains, one per vocal-cord
-  cycle, which are laid down closer together or further apart. The shape of the singer's mouth (the
-  formants) stays put, so a note moved down an octave still sounds like a person rather than a slowed
-  tape, and the note keeps its length. Half of the singer's own pitch movement (the scoop into a note,
-  small wobbles) is kept, so it stays natural.
-- **The ison** is the singer's Ni, looped: 12 seconds of grains taken from the held part of the note,
-  each evened out to the same level and laid around a circle, so the loop's end runs straight into its
-  start with no click and no crossfade.
+- **Pitch shifting** is [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch)
+  (MIT; its WASM build is vendored in `src/voice/vendor/`, driven by `src/voice/stretch.ts`). It works
+  on the spectrum, so a note moved down an octave or more (the singer's Ni is about 249 Hz, a bass's
+  nearer 95 Hz) stays a full, continuous voice. The singer's formants (the shape of the mouth) are
+  kept, and moved down by a fifth of the pitch shift, as a lower voice's would be. Onset and release
+  keep their own speed, and half of the singer's own pitch movement (the scoop into a note, small
+  wobbles) is kept, so it stays natural. PSOLA (`src/voice/psola.ts`) is the fallback if the WASM
+  module can't load; it is fine for small shifts but leaves a silent gap in every cycle on big
+  downward ones, which sounds buzzy and robotic.
+- **The ison** is the singer's Ni, looped: PSOLA first lays 12 seconds of grains from the held part
+  of the note around a circle at the singer's own pitch (each evened out to the same level, so the
+  end runs straight into the start), then Signalsmith Stretch moves the whole loop to your Ni and
+  its end is crossfaded into its start.
 - **Rebuilding the samples** from a new recording (needs ffmpeg):
   `node --experimental-strip-types scripts/build-voice.mjs recording.m4a`. It finds the eight notes,
   prints how far each step is from the 72-moria scale, trims and evens out each note, and writes the
@@ -107,7 +112,7 @@ Ni *martyria* (the red sign that states the starting note, not sung) and an Ison
 | `src/calibrate.ts` | Captures a steady Ni (1.3 s window, tolerant of vibrato and glitches) |
 | `src/trainer.ts` | Pure state machine: in tune / high / low, hold-to-advance, per-note stats |
 | `src/feedback.ts` | Smoothed five-band feedback ("A bit high", "Too low") and the gauge needle's easing |
-| `src/voice/` | Reference tone and ison drone: the recorded singer's samples, pitch-mark analysis, PSOLA pitch shifting and the ison loop |
+| `src/voice/` | Reference tone and ison drone: the recorded singer's samples, pitch-mark analysis, pitch shifting (Signalsmith Stretch, PSOLA fallback) and the ison loop |
 | `src/ui/` | Screens: welcome, set Ni, trainer, summary |
 
 A note is accepted after it has been held within the in-tune range for 0.8 s. The range is set in

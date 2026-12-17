@@ -47,7 +47,7 @@ export interface LoopOptions {
   rms?: number;
 }
 
-interface Grain {
+export interface Grain {
   /** Centre, in source samples. */
   at: number;
   /** Half-length: one cycle, or the mark spacing where unvoiced. */
@@ -63,7 +63,7 @@ const TAIL = 0.3;
 /** How far inside the held stretch the ison loop keeps (seconds). */
 const LOOP_INSET = 0.15;
 
-function grains(src: NoteSource): Grain[] {
+export function grains(src: NoteSource): Grain[] {
   const { marks, voiced, sampleRate } = src;
   return marks.map((at, i) => {
     const prev = i > 0 ? at - marks[i - 1] : marks[i + 1] - at;
@@ -75,7 +75,7 @@ function grains(src: NoteSource): Grain[] {
 }
 
 /** Index of the grain whose centre is nearest `at`. */
-function nearest(gs: Grain[], at: number): number {
+export function nearest(gs: Grain[], at: number): number {
   let lo = 0;
   let hi = gs.length - 1;
   while (hi - lo > 1) {
@@ -107,7 +107,7 @@ function outPeriod(g: Grain, src: NoteSource, hz: number, follow: number, sr: nu
   return sr / (hz * Math.pow(g.hz / src.hz, follow));
 }
 
-function normalise(out: Float32Array, rms: number, from = 0, to = out.length): void {
+export function normalise(out: Float32Array, rms: number, from = 0, to = out.length): void {
   let sum = 0;
   for (let i = from; i < to; i++) sum += out[i] * out[i];
   const now = Math.sqrt(sum / Math.max(1, to - from));
@@ -125,11 +125,39 @@ export function renderTone(src: NoteSource, opts: ToneOptions): Float32Array {
   const sr = src.sampleRate;
   const follow = opts.follow ?? 0.5;
   const gs = grains(src);
-  const first = gs[0].at;
-  const last = gs[gs.length - 1].at;
+  const map = toneMap(src, opts.seconds);
+  const out = new Float32Array(map.outLen);
+  for (let u = 0; u < map.outLen; ) {
+    const i = nearest(gs, map.srcAt(u));
+    const g = gs[i];
+    addGrain(out, u, src.data, g, 1, false);
+    u += g.voiced ? outPeriod(g, src, opts.hz, follow, sr) : g.half;
+  }
+  finishTone(out, map, opts.rms ?? 0.2, sr);
+  return out;
+}
+
+/** How a note of `seconds` is laid out over its recording. */
+export interface ToneMap {
+  /** Output length, in samples. */
+  outLen: number;
+  /** Onset and release lengths, in samples, kept at their own speed. */
+  head: number;
+  tail: number;
+  /** Output sample → source sample (fractional). */
+  srcAt: (u: number) => number;
+}
+
+/**
+ * Output time → source time for a note of `seconds`: the onset and release play at their own speed,
+ * and the held part in between is stretched or squeezed to fit.
+ */
+export function toneMap(src: NoteSource, seconds: number): ToneMap {
+  const sr = src.sampleRate;
+  const first = src.marks[0];
+  const last = src.marks[src.marks.length - 1];
   const srcLen = last - first;
-  const outLen = Math.max(Math.round(opts.seconds * sr), Math.round(0.2 * sr));
-  // Output time → source time: onset and release 1:1, the middle linear.
+  const outLen = Math.max(Math.round(seconds * sr), Math.round(0.2 * sr));
   let head = Math.min(HEAD * sr, srcLen / 3);
   let tail = Math.min(TAIL * sr, srcLen / 3);
   if (head + tail > outLen) {
@@ -144,21 +172,16 @@ export function renderTone(src: NoteSource, opts: ToneOptions): Float32Array {
     if (u >= outLen - tail) return last - (outLen - u);
     return first + head + ((u - head) / Math.max(1, midOut)) * midSrc;
   };
+  return { outLen, head, tail, srcAt };
+}
 
-  const out = new Float32Array(outLen);
-  for (let u = 0; u < outLen; ) {
-    const i = nearest(gs, srcAt(u));
-    const g = gs[i];
-    addGrain(out, u, src.data, g, 1, false);
-    u += g.voiced ? outPeriod(g, src, opts.hz, follow, sr) : g.half;
-  }
-  // Even out the level over the held part, then soften the very ends.
-  normalise(out, opts.rms ?? 0.2, Math.round(head), Math.round(outLen - tail));
+/** Even out the level over the held part, then soften the very ends. */
+export function finishTone(out: Float32Array, map: ToneMap, rms: number, sr: number): void {
+  normalise(out, rms, Math.round(map.head), Math.round(map.outLen - map.tail));
   const fadeIn = Math.round(0.005 * sr);
-  const fadeOut = Math.min(Math.round(0.06 * sr), outLen >> 2);
+  const fadeOut = Math.min(Math.round(0.06 * sr), out.length >> 2);
   for (let i = 0; i < fadeIn; i++) out[i] *= i / fadeIn;
-  for (let i = 0; i < fadeOut; i++) out[outLen - 1 - i] *= i / fadeOut;
-  return out;
+  for (let i = 0; i < fadeOut; i++) out[out.length - 1 - i] *= i / fadeOut;
 }
 
 /**
