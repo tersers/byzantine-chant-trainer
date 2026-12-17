@@ -1,11 +1,31 @@
 /**
- * Reference audio: a held note on request and an optional ison drone on Ni, sung by a real singer: the recorded scale (./notes.ts), each note moved to the
- * exact pitch the trainer asks for by ./psola.ts, which keeps the voice sounding like the same
- * person at any pitch. The ison drone is the singer's Ni, looped seamlessly.
+ * Reference audio: a held note on request and an optional ison drone on Ni, sung by a real singer:
+ * the recorded scale (./notes.ts), each note moved to the exact pitch the trainer asks for by
+ * Signalsmith Stretch (./stretch.ts), which keeps the voice sounding like the same person at any
+ * pitch. The ison drone is the singer's Ni, looped seamlessly. If the stretcher can't load, PSOLA
+ * (./psola.ts) does the shifting instead.
  */
 import meta from './notes.json';
 import { noteForDegree, noteSource, parseWav16, type VoiceMeta } from './notes';
-import { renderLoop, renderTone, type NoteSource } from './psola';
+import { renderLoop, renderTone, type LoopOptions, type NoteSource, type ToneOptions } from './psola';
+
+/** Whatever does the pitch shifting: Signalsmith Stretch, or PSOLA as a fallback. */
+interface Shifter {
+  renderTone(src: NoteSource, opts: ToneOptions): Float32Array;
+  renderLoop(src: NoteSource, opts: LoopOptions): Float32Array;
+}
+
+const PSOLA: Shifter = { renderTone, renderLoop };
+
+async function loadShifter(): Promise<Shifter> {
+  try {
+    const { Stretcher } = await import('./stretch');
+    return await Stretcher.load();
+  } catch (err) {
+    console.warn('Signalsmith Stretch did not load; using PSOLA', err);
+    return PSOLA;
+  }
+}
 
 const NOTE_URLS = import.meta.glob<string>('./notes/*.wav', { query: '?url', import: 'default', eager: true });
 
@@ -28,6 +48,7 @@ interface Playing {
 
 export class ReferenceAudio {
   private readonly notes: Promise<NoteSource[]>;
+  private readonly shifter: Promise<Shifter>;
   private readonly out: AudioNode;
   private readonly droneDuck: GainNode;
   private readonly tones = new Map<string, AudioBuffer>();
@@ -51,6 +72,12 @@ export class ReferenceAudio {
     this.droneDuck.connect(limiter);
     this.notes = this.load();
     this.notes.catch((err) => console.error('Could not load the recorded voice', err));
+    this.shifter = loadShifter();
+  }
+
+  /** The notes and the shifter, once both are ready. */
+  private ready(): Promise<[NoteSource[], Shifter]> {
+    return Promise.all([this.notes, this.shifter]);
   }
 
   private async load(): Promise<NoteSource[]> {
@@ -73,22 +100,22 @@ export class ReferenceAudio {
     return b;
   }
 
-  private toneBuffer(notes: NoteSource[], hz: number, seconds: number, degree: number): AudioBuffer {
+  private toneBuffer([notes, shifter]: [NoteSource[], Shifter], hz: number, seconds: number, degree: number): AudioBuffer {
     const key = `${degree}:${hz.toFixed(2)}:${seconds}`;
     let b = this.tones.get(key);
     if (!b) {
       const src = notes[noteForDegree(degree)];
-      b = this.buffer(renderTone(src, { hz, seconds, rms: TONE_RMS }), src.sampleRate);
+      b = this.buffer(shifter.renderTone(src, { hz, seconds, rms: TONE_RMS }), src.sampleRate);
       if (this.tones.size >= CACHE_SIZE) this.tones.delete(this.tones.keys().next().value!);
       this.tones.set(key, b);
     }
     return b;
   }
 
-  private loopBuffer(notes: NoteSource[], hz: number): AudioBuffer {
+  private loopBuffer([notes, shifter]: [NoteSource[], Shifter], hz: number): AudioBuffer {
     if (this.loop?.hz !== hz) {
       const src = notes[0];
-      this.loop = { hz, buffer: this.buffer(renderLoop(src, { hz, seconds: LOOP_SECONDS, rms: DRONE_RMS }), src.sampleRate) };
+      this.loop = { hz, buffer: this.buffer(shifter.renderLoop(src, { hz, seconds: LOOP_SECONDS, rms: DRONE_RMS }), src.sampleRate) };
     }
     return this.loop.buffer;
   }
@@ -107,12 +134,13 @@ export class ReferenceAudio {
    */
   playTone(hz: number, seconds = 1.2, degree = 0): number {
     this.resume();
-    void this.notes.then((notes) => {
+    void this.ready().then((voice) => {
+      const buffer = this.toneBuffer(voice, hz, seconds, degree);
       const now = this.ctx.currentTime;
       const t = now + TONE_LEAD;
       if (this.tone) this.fadeOut(this.tone, now, 0.015);
       const source = this.ctx.createBufferSource();
-      source.buffer = this.toneBuffer(notes, hz, seconds, degree);
+      source.buffer = buffer;
       const gain = this.ctx.createGain();
       source.connect(gain).connect(this.out);
       source.start(t);
@@ -142,13 +170,13 @@ export class ReferenceAudio {
     this.resume();
     this.droneHz = hz;
     this.droneRunning = true;
-    void this.notes.then((notes) => {
+    void this.ready().then((voice) => {
       if (!this.droneRunning || this.droneHz !== hz) return;
       const now = this.ctx.currentTime;
       const old = this.drone;
       if (old && old.source.buffer === this.loop?.buffer && this.loop?.hz === hz) return;
       const source = this.ctx.createBufferSource();
-      source.buffer = this.loopBuffer(notes, hz);
+      source.buffer = this.loopBuffer(voice, hz);
       source.loop = true;
       const gain = this.ctx.createGain();
       gain.gain.setValueAtTime(0, now);
