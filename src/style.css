@@ -340,7 +340,10 @@ svg.ladder {
 }
 .tuning-badge {
   display: inline-block;
-  padding: 0.1em 0.6em;
+  padding: 0.45em 0.75em;
+  line-height: 1;
+  /* Trim the line box to the capitals and the baseline so the text sits in the optical centre, whatever the font. */
+  text-box: trim-both cap alphabetic;
   border-radius: 999px;
   background: #f8e6c2;
   color: var(--ink);
